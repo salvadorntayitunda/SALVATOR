@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>SALVATEUR</title>
+<script>
+// Adresse courte : .../SALVATEUR-/nom-de-l-ecole  ->  .../SALVATEUR-/?e=nom-de-l-ecole
+(function(){
+ var gh=/\.github\.io$/.test(location.hostname),p=location.pathname.split("/").filter(Boolean);
+ var base=gh?"/"+(p[0]||"")+"/":"/",seg=gh?p[1]:p[0];
+ location.replace(base+(seg?"?e="+encodeURIComponent(seg.toLowerCase()):""));
+})();
+</script>
