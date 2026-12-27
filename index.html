@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SALVATEUR</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎓%3C/text%3E%3C/svg%3E">
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -17,6 +18,7 @@ header{position:sticky;top:0;z-index:4;background:linear-gradient(135deg,var(--a
 #qui{display:flex;align-items:center;flex:none}.who{font-size:.8rem;text-align:right;line-height:1.15;margin-right:4px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small{display:block;opacity:.85;font-size:.66rem}
 @media(max-width:520px){.who .nm{display:none}.who{max-width:84px}}
 section>input:not([type=file]):not([type=checkbox]){width:100%}
+#dlg .dlgb{position:fixed;inset:0;background:#0009;z-index:9;display:grid;place-items:center;padding:14px}#dlg .dlgc{background:var(--card);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:88vh;overflow:auto}.btnl{display:inline-block;background:var(--ac);color:#fff;padding:11px 16px;border-radius:10px;text-decoration:none;font-weight:700}
 .ib{background:#ffffff26;border:0;color:#fff;width:34px;height:34px;padding:0;margin:0 0 0 4px;border-radius:10px;display:inline-grid;place-items:center}
 main{max-width:920px;margin:auto;padding:12px}
 section{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #1a24500f}
@@ -73,11 +75,11 @@ const liste=cl=>db.eleves.filter(e=>e.classe===cl).sort((a,b)=>a.nom.localeCompa
 // login et page : voir plus bas
 function admin(){
  return `<div class="noprint">
-<section><h2>Ajouter un enseignant</h2><input id="pn" placeholder="Nom"> <input id="pi" placeholder="Identifiant"> <input id="pc" placeholder="Code"> <button onclick="addProf()">Ajouter</button></section>
+${profAddForm()}
 <section><h2>Attribuer un cours</h2><select id="cc">${opts(CLASSES.map(c=>[c,c]))}</select> <input id="cn" placeholder="Cours"> <input id="cm" type="number" min="1" placeholder="Max par période"> <select id="cp">${opts(db.profs.map(p=>[p.id,p.nom]))}</select> <button onclick="addCours()">Attribuer</button></section>
 <section><h2>Ajouter des élèves</h2><select id="ec">${opts(CLASSES.map(c=>[c,c]))}</select> <input id="en" placeholder="Nom de l’élève"> <select id="es"><option>M</option><option>F</option></select> <input id="el" placeholder="Né(e) à"> <input id="ed" placeholder="Le (jj/mm/aaaa)"> <input id="ep" placeholder="N° perm."> <button onclick="addEleve()">Ajouter</button></section>
 <section><h2>Clôturer des périodes</h2>${PER.map(p=>`<label><input type="checkbox" ${db.verrou[p]?"checked":""} onchange="db.verrou['${p}']=this.checked;save()"> ${p}</label> `).join("")}
-</section>${profsForm()}${titForm()}${seuilForm()}${ecoleForm()}${imgForm()}${coursTable()}${recap()}${sauvForm()}</div>`;
+</section>${profsForm()}${seuilForm()}${ecoleForm()}${imgForm()}${coursTable()}${recap()}${sauvForm()}${compteForm()}</div>`;
 }
 function recap(){
  return `<section><h2>Déjà enregistré</h2><p><b>Enseignants (${db.profs.length}) :</b> ${db.profs.map(p=>esc(p.nom)+" ("+esc(p.id)+")").join(", ")||"aucun"}</p><p><b>Cours (${db.cours.length}) :</b> ${db.cours.map(c=>esc(c.classe+" "+c.nom+" sur "+c.max+" : "+(db.profs.find(p=>p.id===c.prof)||{nom:"?"}).nom)).join(" ; ")||"aucun"}</p><p><b>Élèves :</b> ${CLASSES.map(c=>c+" "+liste(c).length).join(", ")}</p></section>`;
@@ -92,11 +94,12 @@ function addEleve(){
  db.eleves.push({k:uid(),nom:n,classe:c,sexe:$("es").value,lieu:$("el").value.trim(),date:$("ed").value.trim(),perm:$("ep").value.trim()});save();page();$("ec").value=c;$("en").focus();msg("Élève ajouté.");
 }
 
-function saisie(){
- const mes=db.cours.filter(c=>user.admin||c.prof===user.id||db.titulaires[c.classe]===user.id);
+function saisie(){return saisieBase()+compteForm()}
+function saisieBase(){
+ const mes=db.cours.filter(c=>c.prof===user.id);
  if(!mes.length)return `<section class="noprint"><h2>Saisie des cotes</h2>Aucun cours attribué pour le moment.</section>`;
  const c=mes.find(x=>x.k===vue.cours)||mes[0];vue.cours=c.k;
- const p=vue.periode,bloque=db.verrou[p]&&!user.admin;
+ const p=vue.periode,bloque=!!db.verrou[p];
  return `<section class="noprint"><h2>Saisie des cotes</h2>
 <select onchange="vue.cours=this.value;page()">${opts(mes.map(x=>[x.k,x.classe+" : "+x.nom]),c.k)}</select>
 <select onchange="vue.periode=this.value;page()">${opts(PER.map(x=>[x,x]),p)}</select> sur ${maxi(c,p)} ${bloque?"(période clôturée)":""}
@@ -295,17 +298,18 @@ async function genererDocx(sel){
  z.file("word/_rels/document.xml.rels",H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${media.map((_,i)=>`<Relationship Id="rIm${i+1}" Type="${RT}/image" Target="media/im${i+1}.png"/>`).join("")}</Relationships>`,o);
  media.forEach((b,i)=>z.file(`word/media/im${i+1}.png`,b,{base64:true,createFolders:false}));
  z.file("word/document.xml",H+`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="${RT}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="400" w:right="454" w:bottom="400" w:left="454" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`,o);
- return z.generateAsync({type:"blob"});
+ return z.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
 async function telecharger(tous){
  if(typeof JSZip==="undefined")return msg("Le module Word n’a pas pu se charger. Vérifiez la connexion internet.");
  const els=liste("7ème"),sel=tous?els:els.filter(x=>x.k===vue.eleve);
  if(!sel.length)return msg("Aucun élève à télécharger.");
  try{
-  const blob=await genererDocx(sel),a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);a.download=tous?"bulletins-7eme.docx":"bulletin-"+sel[0].nom.replace(/[^\w-]+/g,"_")+".docx";
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
-  msg("Fichier Word prêt : ouvrez-le pour imprimer en A4.");
+  const blob=await genererDocx(sel),url=URL.createObjectURL(blob),nm=tous?"bulletins-7eme.docx":"bulletin-"+sel[0].nom.replace(/[^\w-]+/g,"_")+".docx";
+  const mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",fich=new File([blob],nm,{type:mime});window._fich=fich;
+  const peut=!!(navigator.canShare&&navigator.canShare({files:[fich]})),wv=/; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent),chrome="intent://"+location.host+location.pathname+location.search+"#Intent;scheme=https;package=com.android.chrome;end";
+  dialogue(`<h2>${ic("file")} Bulletin prêt</h2>${wv?`<p class="mut">Vous êtes dans une fenêtre intégrée, qui gère mal les fichiers. <a href="${chrome}">Ouvrez le site dans Chrome</a> puis recommencez.</p>`:""}${peut?`<p><button onclick="partagerFichier()">Ouvrir avec une application (WPS, Word…)</button></p>`:""}<p><a class="btnl" href="${url}" download="${nm}">Télécharger le fichier Word</a></p><p class="mut">Si le téléphone nomme le fichier « .zip », renommez-le en « .docx », puis ouvrez-le avec WPS Office ou Word. Ne le décompressez pas.</p><p class="mut">Nom du fichier : ${esc(nm)}</p>`);
+
  }catch(e){msg("Téléchargement impossible.")}
 }
 
@@ -321,7 +325,7 @@ async function api(fn,args){
 }
 function charger(s){
  const d=vide();
- d.profs=s.profs.filter(p=>!p.admin).map(p=>({id:p.id,nom:p.nom}));
+ d.profs=s.profs.filter(p=>!p.admin).map(p=>({id:p.id,nom:p.nom,must:!!p.must,prov:p.prov||""}));
  d.eleves=s.eleves.map(e=>({k:e.k,nom:e.nom,classe:e.classe,sexe:e.sexe||"",lieu:e.lieu||"",date:e.dnais||"",perm:e.perm||""}));
  d.cours=s.cours.map(c=>({k:c.k,classe:c.classe,nom:c.nom,max:+c.max,prof:c.prof||"",dom:c.dom||"",sous:c.sous||""}));
  const kv=s.kv||{};d.titulaires=kv.titulaires||{};d.verrou=kv.verrou||{};d.ecole=kv.ecole||{};Object.assign(d.seuils,kv.seuils||{});
@@ -430,24 +434,52 @@ async function validerCode(){
   user.must=false;localStorage.setItem("sess",JSON.stringify({tok,user}));msg("Code changé.");page();
  }catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
 }
+function genCode(){const a="abcdefghjkmnpqrstuvwxyz",n="23456789",v=crypto.getRandomValues(new Uint32Array(6));return[...v].map((x,i)=>i<4?a[x%a.length]:n[x%n.length]).join("")}
+function dialogue(h){let d=$("dlg");if(!d){d=document.createElement("div");d.id="dlg";document.body.appendChild(d)}d.innerHTML=`<div class="dlgb"><div class="dlgc">${h}<p style="text-align:right;margin:12px 0 0"><button class="sec" onclick="fermer()">Fermer</button></p></div></div>`}
+const fermer=()=>{const d=$("dlg");if(d)d.remove()};
+async function partagerFichier(){try{await navigator.share({files:[window._fich],title:window._fich.name})}catch(e){if(e.name!=="AbortError")msg("Partage impossible : utilisez le bouton Télécharger.")}}
+function carteAcces(nom,id,code,titre,eid,enom){
+ eid=eid||ECOLE.id;enom=enom||ECOLE.nom;
+ window._cp=enom+"\nLien : "+lienEcole(eid)+"\nIdentifiant : "+id+"\nCode provisoire : "+code+"\n(Vous choisirez votre code personnel à la première connexion.)";
+ dialogue(`<h2>${ic("key")} ${titre}</h2><p><b>${esc(nom)}</b></p><div class="ecole" style="font-size:1.05rem">Identifiant : <b>${esc(id)}</b><br>Code provisoire : <b>${esc(code)}</b></div><p class="mut">Notez ou copiez ce message maintenant : le code ne sera plus affiché ensuite.</p><button onclick="copier(window._cp)">Copier le message</button>`);
+}
+function compteForm(){return `<section><h2>${ic("key")} Mon compte</h2><p style="margin:0">${esc(user.nom)}<br><small class="mut">Identifiant : ${esc(user.id)}</small></p><p><button class="sec" onclick="changerCode()">Changer mon code</button></p></section>`}
+function profAddForm(){
+ return `<section><h2>${ic("plus")} Ajouter un enseignant</h2><input id="pn" placeholder="Nom complet"><input id="pi" placeholder="Identifiant (ex. mukeba.jean)" autocapitalize="none"><input id="pc" value="${genCode()}" placeholder="Code provisoire"><button class="sec" onclick="$('pc').value=genCode()">Autre code</button> <button onclick="addProf()">Ajouter l’enseignant</button><p class="mut">Le code provisoire est à remettre à l’enseignant, qui choisira ensuite son propre code.</p></section>`;
+}
 function profsForm(){
- return `<section><h2>Enseignants</h2>${db.profs.map(p=>`<div>${esc(p.nom)} (${esc(p.id)}) <button onclick="resetProf('${esc(p.id)}')">Nouveau code</button> <button onclick="delProf('${esc(p.id)}')">Supprimer</button></div>`).join("")||"Aucun enseignant pour le moment."}</section>`;
+ return `<section><h2>${ic("users")} Enseignants (${db.profs.length})</h2>${db.profs.map(p=>`<div class="ecole"><b>${esc(p.nom)}</b><br><small class="mut">Identifiant : ${esc(p.id)}</small><br>${p.must&&p.prov?`<small>Code provisoire en attente : <b>${esc(p.prov)}</b></small> <button class="sec" style="padding:2px 8px" onclick="copier('${esc(p.prov)}')">Copier</button>`:`<small class="mut">Code personnel choisi par l’enseignant</small>`}<br><button class="sec" onclick="modifierProf('${esc(p.id)}')">${ic("edit")} Modifier</button> <button class="sec" onclick="resetProf('${esc(p.id)}')">${ic("key")} Nouveau code</button> <button class="sec" onclick="delProf('${esc(p.id)}')">Supprimer</button></div>`).join("")||'<p class="mut">Aucun enseignant pour le moment.</p>'}<p class="mut">Les codes sont chiffrés : personne ne peut les relire, pas même vous. Si un enseignant oublie son code, touchez « Nouveau code » : un code provisoire est créé et affiché.</p></section>`;
 }
 async function addProf(){
- const n=$("pn").value.trim(),i=$("pi").value.trim().toLowerCase(),c=$("pc").value;
+ const n=$("pn").value.trim(),i=$("pi").value.trim().toLowerCase(),c=$("pc").value.trim();
  if(!n||!i||!c)return msg("Remplissez le nom, l’identifiant et le code provisoire.");
  try{
   const r=await api("prof_set",{p_token:tok,p_id:i,p_nom:n,p_code:c});
   if(r.erreur)return msg({id:"Identifiant : 2 à 30 caractères (lettres, chiffres, point, tiret).",court:"Le code doit avoir 4 caractères au moins.",nom:"Nom trop court."}[r.erreur]);
-  const x=db.profs.find(p=>p.id===r.id);if(x)x.nom=n;else db.profs.push({id:r.id,nom:n});
-  cache();page();msg("Enseignant enregistré. Il choisira son propre code à sa première connexion.");
- }catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
+  const x=db.profs.find(p=>p.id===r.id);if(x){x.nom=n;x.must=true;x.prov=c}else db.profs.push({id:r.id,nom:n,must:true,prov:c});
+  cache();page();carteAcces(n,r.id,c,"Compte créé");
+ }catch(e){erreurReseau(e)}
 }
 async function resetProf(id){
- const c=prompt("Nouveau code provisoire pour "+id+" (4 caractères minimum) :");if(!c)return;
- const p=db.profs.find(x=>x.id===id);
- try{const r=await api("prof_set",{p_token:tok,p_id:id,p_nom:p?p.nom:id,p_code:c});msg(r.erreur?"Code trop court.":"Code provisoire enregistré.")}
- catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
+ const p=db.profs.find(x=>x.id===id);if(!p)return;
+ if(!confirm("Créer un nouveau code provisoire pour "+p.nom+" ? L’ancien code ne marchera plus."))return;
+ const c=genCode();
+ try{const r=await api("prof_set",{p_token:tok,p_id:id,p_nom:p.nom,p_code:c});if(r.erreur)return msg("Erreur.");p.must=true;p.prov=c;cache();page();carteAcces(p.nom,id,c,"Nouveau code provisoire")}catch(e){erreurReseau(e)}
+}
+function modifierProf(id){
+ const p=db.profs.find(x=>x.id===id);if(!p)return;
+ dialogue(`<h2>${ic("edit")} Modifier l’enseignant</h2><input id="mn" value="${esc(p.nom)}" placeholder="Nom complet"><input id="mi" value="${esc(p.id)}" placeholder="Identifiant" autocapitalize="none"><button onclick="validerModif('${esc(p.id)}')">Enregistrer</button><p class="mut">Si vous changez l’identifiant, l’enseignant devra utiliser le nouveau. Ses cours restent attribués.</p>`);
+}
+async function validerModif(ancien){
+ const n=$("mn").value.trim(),i=$("mi").value.trim().toLowerCase();
+ try{
+  const r=await api("prof_renommer",{p_token:tok,p_ancien:ancien,p_nouveau:i,p_nom:n});
+  if(r.erreur)return msg(({id:"Identifiant : 2 à 30 caractères (lettres, chiffres, point, tiret).",existe:"Cet identifiant existe déjà.",nom:"Nom trop court."})[r.erreur]||"Erreur.");
+  const p=db.profs.find(x=>x.id===ancien);p.id=r.id;p.nom=n;
+  db.cours.forEach(c=>{if(c.prof===ancien)c.prof=r.id});
+  Object.keys(db.titulaires).forEach(k=>{if(db.titulaires[k]===ancien)db.titulaires[k]=r.id});
+  fermer();save();page();msg("Modification enregistrée.");
+ }catch(e){erreurReseau(e)}
 }
 async function delProf(id){
  if(!confirm("Supprimer cet enseignant ? Ses cours resteront sans enseignant."))return;
@@ -456,9 +488,8 @@ async function delProf(id){
   db.profs=db.profs.filter(p=>p.id!==id);db.cours.forEach(c=>{if(c.prof===id)c.prof=""});
   Object.keys(db.titulaires).forEach(k=>{if(db.titulaires[k]===id)delete db.titulaires[k]});
   save();page();
- }catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
+ }catch(e){erreurReseau(e)}
 }
-
 let ECOLE={};
 const ICO={
  school:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
@@ -489,9 +520,8 @@ function login(){
 }
 function aller(){const v=$("ec").value.trim().toLowerCase();if(v)location.href=location.pathname+"?e="+encodeURIComponent(v)}
 function onglets(){
- if(user.ecole==="_")return[["ecoles","Écoles"]];
- const A=[["saisie","Saisie"],["bulletins","Bulletins"],["proclamation","Classement"],["tableau","Tableau"]];
- return user.admin?[["gestion","Gestion"],...A]:mesClasses().length?A:[["saisie","Saisie"]];
+ if(user.ecole==="_")return[["ecoles","Mon espace"]];
+ return user.admin?[["gestion","Gestion"],["bulletins","Bulletins"],["proclamation","Classement"],["tableau","Tableau"]]:[["saisie","Saisie"]];
 }
 function page(){
  const sup=user.ecole==="_";
@@ -544,25 +574,37 @@ function tableau(){
 }
 /* ---- administration générale ---- */
 const lienEcole=id=>location.origin+location.pathname.replace(/index\.html$/,"")+"?e="+id;
-function superPage(){chargerEcoles();return `<section id="sup"><h2>${ic("school")} Écoles</h2><p class="mut">Chargement…</p></section>`}
+function superPage(){chargerEcoles();return `<div id="sup"><section><h2>${ic("school")} Mon espace</h2><p class="mut">Chargement…</p></section></div>`}
 async function chargerEcoles(){
  try{
   const L=await api("ecoles_liste",{p_token:tok}),el=$("sup");if(!el)return;
-  el.outerHTML=`<section id="sup"><h2>${ic("school")} Écoles (${L.length})</h2>${L.map(e=>`<div class="ecole"><b>${esc(e.nom)}</b> <span class="pill ${e.actif?"":"off"}">${e.actif?"Actif":"Suspendu"}</span><br><small class="mut">${esc(lienEcole(e.id))}</small><br><small>${e.eleves} élèves · ${e.profs} enseignants · ${e.cotes} cotes</small><br><button class="sec" onclick="copier('${esc(lienEcole(e.id))}')">Copier le lien</button> <button class="sec" onclick="statutEcole('${e.id}',${!e.actif})">${e.actif?"Suspendre":"Réactiver"}</button> <button class="sec" onclick="resetPrefet('${e.id}')">Code du préfet</button> <button class="sec" onclick="exporterEcole('${e.id}')">${ic("download")} Sauvegarde</button></div>`).join("")||'<p class="mut">Aucune école pour le moment.</p>'}</section>
-<section><h2>${ic("plus")} Nouvelle école</h2><input id="sn" placeholder="Nom de l’école"> <input id="ss" placeholder="Code (ex. tupendane-wote)" autocapitalize="none"> <input id="sc" placeholder="Code provisoire du préfet"> <button onclick="creerEcole()">Créer l’école</button><p class="mut">Le préfet se connecte avec l’identifiant <b>prefet</b> et choisit ensuite son propre code.</p></section>`;
- }catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
+  const S=k=>L.reduce((a,e)=>a+(+e[k]||0),0),fd=d=>d?new Date(d).toLocaleString("fr-FR"):"aucune";
+  el.innerHTML=`<div class="kpis">${kpi("school","linear-gradient(135deg,#2748c9,#6f8bff)",L.filter(e=>e.actif).length+" / "+L.length,"Écoles actives")}${kpi("users","linear-gradient(135deg,#0f9d8a,#38d6b8)",S("eleves"),"Élèves")}${kpi("book","linear-gradient(135deg,#f2a516,#ffcf6b)",S("profs"),"Enseignants")}${kpi("edit","linear-gradient(135deg,#7a4fe0,#a98bff)",S("cotes"),"Cotes enregistrées")}</div>
+<section><h2>${ic("school")} Les écoles (${L.length})</h2>${L.map(e=>`<div class="ecole"><b>${esc(e.nom)}</b> <span class="pill ${e.actif?"":"off"}">${e.actif?"Actif":"Suspendu"}</span><br><small class="mut">${esc(lienEcole(e.id))}</small><br><small>${e.eleves} élèves · ${e.profs} enseignants · ${e.cotes} cotes</small><br><small class="mut">Dernière modification : ${fd(e.derniere)} · ${e.modifs24} en 24 h</small><br><button onclick="detailEcole('${e.id}')">Détails et codes</button> <button class="sec" onclick="copier('${esc(lienEcole(e.id))}')">Copier le lien</button> <button class="sec" onclick="statutEcole('${e.id}',${!e.actif})">${e.actif?"Suspendre":"Réactiver"}</button> <button class="sec" onclick="exporterEcole('${e.id}')">${ic("download")} Sauvegarde</button></div>`).join("")||'<p class="mut">Aucune école pour le moment.</p>'}</section>
+<section><h2>${ic("plus")} Nouvelle école</h2><input id="sn" placeholder="Nom de l’école"><input id="ss" placeholder="Code de l’école (ex. tupendane-wote)" autocapitalize="none"><input id="sc" value="${genCode()}" placeholder="Code provisoire du préfet"><button onclick="creerEcole()">Créer l’école</button><p class="mut">Le préfet se connecte avec l’identifiant <b>prefet</b> et ce code provisoire, puis choisit son propre code.</p></section>${compteForm()}`;
+ }catch(e){erreurReseau(e)}
 }
 const erreurReseau=e=>msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e));
-function copier(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>msg("Lien copié."),()=>msg("Copiez le lien à la main : "+t))}
+function copier(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>msg("Copié."),()=>msg("Copiez à la main : "+t))}
 async function creerEcole(){
- const n=$("sn").value.trim(),sl=$("ss").value.trim().toLowerCase(),c=$("sc").value;
+ const n=$("sn").value.trim(),sl=$("ss").value.trim().toLowerCase(),c=$("sc").value.trim();
  if(!n||!sl||!c)return msg("Remplissez le nom, le code de l’école et le code provisoire.");
  try{const r=await api("ecole_creer",{p_token:tok,p_id:sl,p_nom:n,p_code:c});
   if(r.erreur)return msg(({id:"Code d’école : 2 à 40 caractères (minuscules, chiffres, tiret).",existe:"Ce code d’école existe déjà.",court:"Le code provisoire doit avoir 4 caractères au moins.",nom:"Nom trop court."})[r.erreur]||"Erreur.");
-  msg("École créée.");chargerEcoles()}catch(e){erreurReseau(e)}
+  chargerEcoles();carteAcces("Préfet des études","prefet",c,"École créée",sl,n)}catch(e){erreurReseau(e)}
 }
 async function statutEcole(id,a){try{await api("ecole_statut",{p_token:tok,p_id:id,p_actif:a});chargerEcoles()}catch(e){erreurReseau(e)}}
-async function resetPrefet(id){const c=prompt("Nouveau code provisoire du préfet de "+id+" (4 caractères minimum) :");if(!c)return;try{const r=await api("prefet_code",{p_token:tok,p_id:id,p_code:c});msg(r.erreur?"Code trop court.":"Code provisoire enregistré.")}catch(e){erreurReseau(e)}}
+async function detailEcole(id){
+ try{
+  const d=await api("ecole_detail",{p_token:tok,p_id:id});window._dn=d.nom;
+  dialogue(`<h2>${ic("school")} ${esc(d.nom)}</h2><b>Comptes</b>${d.profs.map(p=>`<div class="ecole"><b>${esc(p.nom)}</b> ${p.admin?'<span class="pill">Préfet</span>':""}${p.must_change?' <span class="pill off">code provisoire</span>':""}<br><small class="mut">Identifiant : ${esc(p.id)}</small>${p.must_change&&p.prov?`<br><small>Code provisoire : <b>${esc(p.prov)}</b></small>`:""}<br><button class="sec" onclick="codeCompte('${esc(id)}','${esc(p.id)}','${esc(p.nom)}')">${ic("key")} Nouveau code</button></div>`).join("")}<p style="margin:10px 0 2px"><b>Élèves par classe</b></p>${d.classes.map(c=>`<div>${esc(c.classe)} : ${c.n}</div>`).join("")||'<small class="mut">Aucun élève.</small>'}<p style="margin:10px 0 2px"><b>Dernières modifications</b></p>${d.journal.map(j=>`<div style="font-size:.78rem">${new Date(j.quand).toLocaleString("fr-FR")} · ${esc(j.qui)} · ${esc(j.detail||j.action)}</div>`).join("")||'<small class="mut">Aucune.</small>'}`);
+ }catch(e){erreurReseau(e)}
+}
+async function codeCompte(ec,id,nom){
+ if(!confirm("Créer un nouveau code provisoire pour "+nom+" ? L’ancien code ne marchera plus."))return;
+ const c=genCode();
+ try{const r=await api("ecole_prof_code",{p_token:tok,p_ecole:ec,p_id:id,p_code:c});if(r.erreur)return msg("Erreur.");carteAcces(nom,id,c,"Nouveau code provisoire",ec,window._dn||ec);chargerEcoles()}catch(e){erreurReseau(e)}
+}
 function telechargerJSON(d,nom){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:"application/json"}));a.download=nom;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000)}
 async function exporterEcole(id){try{const d=await api("exporter",{p_token:tok,p_ecole:id||null});telechargerJSON(d,"sauvegarde-"+(id||ECOLE.id)+"-"+new Date().toISOString().slice(0,10)+".json");msg("Sauvegarde téléchargée.")}catch(e){erreurReseau(e)}}
 function sauvForm(){return `<section><h2>${ic("download")} Sauvegarde et journal</h2><p class="mut">Téléchargez une copie de toutes les données de l’école à chaque fin de période.</p><button onclick="exporterEcole('')">${ic("download")} Sauvegarder les données</button> <button class="sec" onclick="voirJournal()">Voir le journal</button><div id="jr"></div></section>`}
