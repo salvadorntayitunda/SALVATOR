@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SALVATEUR</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎓%3C/text%3E%3C/svg%3E">
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -19,6 +20,8 @@ header{position:sticky;top:0;z-index:4;background:linear-gradient(135deg,var(--a
 @media(max-width:520px){.who .nm{display:none}.who{max-width:84px}}
 section>input:not([type=file]):not([type=checkbox]){width:100%}
 #dlg .dlgb{position:fixed;inset:0;background:#0009;z-index:9;display:grid;place-items:center;padding:14px}#dlg .dlgc{background:var(--card);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:88vh;overflow:auto}.btnl{display:inline-block;background:var(--ac);color:#fff;padding:11px 16px;border-radius:10px;text-decoration:none;font-weight:700}
+.bdg{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--am);color:#000;font-size:.68rem;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 4px}.dlgc input,.dlgc select{width:100%}
+.pill.am{background:color-mix(in srgb,var(--am) 26%,transparent);color:#a86400}.pill.mut{background:color-mix(in srgb,var(--mut) 20%,transparent);color:var(--mut)}
 .ib{background:#ffffff26;border:0;color:#fff;width:34px;height:34px;padding:0;margin:0 0 0 4px;border-radius:10px;display:inline-grid;place-items:center}
 main{max-width:920px;margin:auto;padding:12px}
 section{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #1a24500f}
@@ -59,6 +62,7 @@ th,td{border-bottom:1px solid var(--bd);padding:7px 4px;text-align:center}th{col
 <nav id="nav"></nav>
 <div id="msg" role="alert"></div>
 <script>
+if(top!==self){document.documentElement.innerHTML="";top.location=self.location}
 const CLASSES=["7ème","8ème","1ère","2ème","3ème","4ème"];
 const PER=["P1","P2","Ex1","P3","P4","Ex2"];
 let db=vide();
@@ -76,10 +80,9 @@ const liste=cl=>db.eleves.filter(e=>e.classe===cl).sort((a,b)=>a.nom.localeCompa
 function admin(){
  return `<div class="noprint">
 ${profAddForm()}
-<section><h2>Attribuer un cours</h2><select id="cc">${opts(CLASSES.map(c=>[c,c]))}</select> <input id="cn" placeholder="Cours"> <input id="cm" type="number" min="1" placeholder="Max par période"> <select id="cp">${opts(db.profs.map(p=>[p.id,p.nom]))}</select> <button onclick="addCours()">Attribuer</button></section>
 <section><h2>Ajouter des élèves</h2><select id="ec">${opts(CLASSES.map(c=>[c,c]))}</select> <input id="en" placeholder="Nom de l’élève"> <select id="es"><option>M</option><option>F</option></select> <input id="el" placeholder="Né(e) à"> <input id="ed" placeholder="Le (jj/mm/aaaa)"> <input id="ep" placeholder="N° perm."> <button onclick="addEleve()">Ajouter</button></section>
 <section><h2>Clôturer des périodes</h2>${PER.map(p=>`<label><input type="checkbox" ${db.verrou[p]?"checked":""} onchange="db.verrou['${p}']=this.checked;save()"> ${p}</label> `).join("")}
-</section>${profsForm()}${seuilForm()}${ecoleForm()}${imgForm()}${coursTable()}${recap()}${sauvForm()}${compteForm()}</div>`;
+</section>${profsForm()}${seuilForm()}${echeancesForm()}${ecoleForm()}${logoForm()}${imgForm()}${elevesForm()}${coursTable()}${recap()}${sauvForm()}${compteForm()}</div>`;
 }
 function recap(){
  return `<section><h2>Déjà enregistré</h2><p><b>Enseignants (${db.profs.length}) :</b> ${db.profs.map(p=>esc(p.nom)+" ("+esc(p.id)+")").join(", ")||"aucun"}</p><p><b>Cours (${db.cours.length}) :</b> ${db.cours.map(c=>esc(c.classe+" "+c.nom+" sur "+c.max+" : "+(db.profs.find(p=>p.id===c.prof)||{nom:"?"}).nom)).join(" ; ")||"aucun"}</p><p><b>Élèves :</b> ${CLASSES.map(c=>c+" "+liste(c).length).join(", ")}</p></section>`;
@@ -184,7 +187,7 @@ function bulletin7(imp){
  });
  rows+=sub(acc);
  const dec=db.decision[e.k]||"";const st=k=>dec&&dec!==k?'text-decoration:line-through':'';
- return `<section class="bul">${imp?"":`<div class="noprint"><h2>Bulletins</h2><select onchange="vue.classe=this.value;vue.choisi=1;page()">${opts(mesClasses().map(c=>[c,c]),cl)}</select> <select onchange="vue.eleve=this.value;page()">${opts(els.map(x=>[x.k,x.nom]),e.k)}</select> <button onclick="telecharger(false)">Word : ce bulletin</button> <button onclick="telecharger(true)">Word : toute la classe</button></div>`}
+ return `<section class="bul">${imp?"":`<div class="noprint"><h2>Bulletins</h2><select onchange="vue.classe=this.value;vue.choisi=1;page()">${opts(mesClasses().map(c=>[c,c]),cl)}</select> <select onchange="vue.eleve=this.value;page()">${opts(els.map(x=>[x.k,x.nom]),e.k)}</select> <button onclick="telecharger(false)">Word : ce bulletin</button> <button onclick="telecharger(true)">Word : toute la classe</button> <select onchange="vue.coul=this.value==='1'"><option value="1">En couleur</option><option value="0" ${vue.coul===false?"selected":""}>Noir et blanc</option></select></div>`}
 <div class="hd"><div class="fl">${DRAPEAU}</div><div class="en"><b>RÉPUBLIQUE DÉMOCRATIQUE DU CONGO<br>MINISTÈRE DE L’ENSEIGNEMENT PRIMAIRE, SECONDAIRE<br>ET TECHNIQUE</b></div><div class="fl">${E.armoiries?`<img src="${E.armoiries}">`:""}</div></div>
 <div>N° ID. ${boxes(17,"")}</div>
 <div class="cols2"><div>PROVINCE : <b>${esc(E.province||"")}</b><br>VILLE : <b>${esc(E.ville||"")}</b><br>COMMUNE / TERRITOIRE : <b>${esc(E.commune||"")}</b><br>ÉCOLE : <b>${esc(E.ecole||"")}</b><br>CODE : ${boxes(10,E.code)}</div><div>ÉLÈVE : <b>${esc(e.nom)}</b> &nbsp; SEXE : <b>${esc(e.sexe||"")}</b><br>NÉ(E) À : <b>${esc(e.lieu||"")}</b> &nbsp; LE : <b>${esc(e.date||"")}</b><br>CLASSE : <b>7ème EB</b><br>N° PERM. : ${boxes(12,e.perm)}</div></div>
@@ -233,44 +236,47 @@ function chargerImg(k,f){
 }
 
 const CW=[1918,420,520,545,391,493,525,473,412,500,528,380,480,510,463,446,470,274,368,882],GR="D9D9D9",GR1="BFBFBF",DK="A6A6A6",FN="Times New Roman";
-const rp=(sz,b,st,sup,it)=>`<w:rPr><w:rFonts w:ascii="${FN}" w:hAnsi="${FN}" w:cs="${FN}"/>${b?"<w:b/>":""}${it?"<w:i/>":""}${st?"<w:strike/>":""}<w:sz w:val="${sz}"/>${sup?'<w:vertAlign w:val="superscript"/>':""}</w:rPr>`;
-const wp=(t,o={})=>`<w:p><w:pPr>${o.pb?"<w:pageBreakBefore/>":""}${o.dot?'<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="0" w:color="000000"/></w:pBdr>':""}${o.tab?`<w:tabs><w:tab w:val="right" w:pos="${o.tab}"/></w:tabs>`:""}<w:spacing w:before="0" w:after="0"/><w:ind w:left="${o.ind||0}"/><w:jc w:val="${o.al||"left"}"/><w:rPr><w:sz w:val="${o.sz||14}"/></w:rPr></w:pPr>${o.img||""}${(Array.isArray(t)?t:[[t,o.b]]).map(([x,b,sup])=>x==="\t"?"<w:r><w:tab/></w:r>":x===""?"":`<w:r>${rp(o.sz||14,b,o.st,sup,o.it)}<w:t xml:space="preserve">${esc(x)}</w:t></w:r>`).join("")}</w:p>`;
+const rp=(sz,b,st,sup,it,col)=>`<w:rPr><w:rFonts w:ascii="${FN}" w:hAnsi="${FN}" w:cs="${FN}"/>${b?"<w:b/>":""}${it?"<w:i/>":""}${st?"<w:strike/>":""}${col?`<w:color w:val="${col}"/>`:""}<w:sz w:val="${sz}"/>${sup?'<w:vertAlign w:val="superscript"/>':""}</w:rPr>`;
+const wp=(t,o={})=>`<w:p><w:pPr>${o.pb?"<w:pageBreakBefore/>":""}${o.dot?'<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="0" w:color="000000"/></w:pBdr>':""}${o.tab?`<w:tabs><w:tab w:val="right" w:pos="${o.tab}"/></w:tabs>`:""}<w:spacing w:before="0" w:after="0"/><w:ind w:left="${o.ind||0}"/><w:jc w:val="${o.al||"left"}"/><w:rPr><w:sz w:val="${o.sz||14}"/></w:rPr></w:pPr>${o.img||""}${(Array.isArray(t)?t:[[t,o.b]]).map(([x,b,sup])=>x==="\t"?"<w:r><w:tab/></w:r>":x===""?"":`<w:r>${rp(o.sz||14,b,o.st,sup,o.it,o.c)}<w:t xml:space="preserve">${esc(x)}</w:t></w:r>`).join("")}</w:p>`;
 const BD=["top","left","bottom","right"].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join("");
 const tc=(c,w,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span>1?`<w:gridSpan w:val="${o.span}"/>`:""}${o.vm==="r"?'<w:vMerge w:val="restart"/>':o.vm==="c"?"<w:vMerge/>":""}${o.bd?`<w:tcBorders>${BD}</w:tcBorders>`:""}${o.sh?`<w:shd w:val="clear" w:color="auto" w:fill="${o.sh}"/>`:""}<w:vAlign w:val="center"/></w:tcPr>${c}</w:tc>`;
 const tr=(c,h)=>`<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${h||218}" w:hRule="atLeast"/></w:trPr>${c.join("")}</w:tr>`;
 const tbl=(g,rows,bord)=>`<w:tbl><w:tblPr><w:tblW w:w="${g.reduce((a,b)=>a+b,0)}" w:type="dxa"/>${bord?`<w:tblBorders>${BD}<w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:tblBorders>`:""}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="30" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${g.map(x=>`<w:gridCol w:w="${x}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>`;
-const row=(spec,h)=>{let i=0;return tr(spec.map(x=>{const[t,o={}]=Array.isArray(x)?x:[x],sp=o.span||1,w=CW.slice(i,i+sp).reduce((a,b)=>a+b,0);i+=sp;return tc(o.raw||wp(String(t??""),{al:o.al||"center",b:o.b,sz:o.sz||(h===210?12:14)}),w,{...o,bd:1})}),h)};
+const row=(spec,h)=>{let i=0;return tr(spec.map(x=>{const[t,o={}]=Array.isArray(x)?x:[x],sp=o.span||1,w=CW.slice(i,i+sp).reduce((a,b)=>a+b,0);i+=sp;return tc(o.raw||wp(String(t??""),{al:o.al||"center",b:o.b,c:o.c,sz:o.sz||(h===210?12:14)}),w,{...o,bd:1})}),h)};
 const gris=c=>{const g=c.getContext("2d"),d=g.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){a[i]=a[i+1]=a[i+2]=.3*a[i]+.59*a[i+1]+.11*a[i+2]}g.putImageData(d,0,0);return{b64:c.toDataURL("image/png").split(",")[1],w:c.width,h:c.height}};
-const imgNB=u=>new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.width||240;c.height=im.height||180;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);ok(gris(c))};im.onerror=()=>ok(null);im.src=u});
-const imgFlag=()=>imgNB(URL.createObjectURL(new Blob([DRAPEAU.replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" ')],{type:"image/svg+xml"})));
+const plain=c=>({b64:c.toDataURL("image/png").split(",")[1],w:c.width,h:c.height});
+const imgNB=(u,coul)=>new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.width||240;c.height=im.height||180;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);ok(coul?plain(c):gris(c))};im.onerror=()=>ok(null);im.src=u});
+const imgFlag=(coul)=>imgNB(URL.createObjectURL(new Blob([DRAPEAU.replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" ')],{type:"image/svg+xml"})),coul);
 const sa=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/’/g,"'");
 const NOMOFF={"Éducation à la vie":"Education à la vie (1)","Religion":"Religion (1)","Éducation physique":"Education Physique","Éd. civique et morale":"Ed. civique et morale"};
 function docxEleve(e,X,first){
  const{cours,els,tous,M,E,pic}=X,moi=colonnes(e,cours),dec=db.decision[e.k]||"";
+ const C=X.coul?{dom:"C4D2F2",sous:"E3EAFA",dk:"B4C0E4",nt:"1B3FD1",hd:"D3DFF6",mx:"EEEEEE",tot:"DCE9F8",pct:"E0F1D8",plc:"FDE5D2",ttxt:"1B3FD1",ptxt:"1D6B21",ltxt:"B24E0D"}:{dom:GR1,sous:GR,dk:DK,nt:null,hd:null,mx:null,tot:null,pct:null,plc:null,ttxt:null,ptxt:null,ltxt:null};
  const fm=x=>String(Math.floor(x*10+1e-9)/10).replace(".",",");
  const pct=moi.tot.map((t,i)=>t===undefined?"":fm(100*t/(M*FACT[i])));
  const rang=moi.tot.map((t,i)=>t===undefined?"":1+tous.filter(o=>o[i]>t).length+"/"+els.length);
  const maxi9=FACT.map(f=>M*f),inp=(k,q)=>db.conduite[e.k+k[0]+k.slice(1).toLowerCase()+q]||"";
- const F=(c,rep,h)=>row([...c,["",{sh:DK}],...(rep||["",""])],h);
- const bl=(a,b,g)=>["",a[b],a[b+1],"",a[b+2],"",a[b+3]].map((x,i)=>[x,{sh:g&&[0,3,5].includes(i)?DK:null}]);
- const bas=(t,a,g,rep)=>F([[t,{al:"left"}],...bl(a,0,g),...bl(a,4,g),["",{sh:g?DK:null}],[a[8],{}]],rep);
+ const F=(c,rep,h)=>row([...c,["",{sh:C.dk}],...(rep||["",""])],h);
+ const vi=[1,2,4,6],bl=(a,b,g,f,k)=>["",a[b],a[b+1],"",a[b+2],"",a[b+3]].map((x,i)=>[x,{sh:g&&[0,3,5].includes(i)?C.dk:(vi.includes(i)?f:null),c:vi.includes(i)?k:null,b:vi.includes(i)&&k?1:0}]);
+ const bas=(t,a,g,rep,f,k)=>F([[t,{al:"left",sh:f,c:k,b:k?1:0}],...bl(a,0,g,f,k),...bl(a,4,g,f,k),["",{sh:g?C.dk:null}],[a[8],{sh:f,c:k,b:k?1:0}]],rep);
  const sub=(a,v)=>F([["Sous - Total",{al:"left"}],...(v?[a,"","",2*a,"",4*a,"",a,"","",2*a,"",4*a,"",8*a,""]:Array(16).fill(""))]);
  const cont=[["",{span:2,vm:"c"}]],h3=[["",{vm:"c"}]];
  const repc=wp("- PASSE (1)",{sz:12,st:dec==="Double"})+wp("- DOUBLE (1)",{sz:12,st:dec==="Passe"})+wp("LE....../...../20..",{sz:12})+wp("Le Chef d’Etablissement",{sz:10})+wp("Sceau de l’école",{sz:12});
  const grey=new Set([0,3,4,5,6,7,10,11,12,13,14,15]);
- const ap=k=>F([[k,{al:"left"}],...Array.from({length:16},(_,i)=>[({1:inp(k,"P1"),2:inp(k,"P2"),8:inp(k,"P3"),9:inp(k,"P4")})[i]||"",{sh:grey.has(i)?DK:null}])],cont,236);
+ const ap=k=>F([[k,{al:"left"}],...Array.from({length:16},(_,i)=>[({1:inp(k,"P1"),2:inp(k,"P2"),8:inp(k,"P3"),9:inp(k,"P4")})[i]||"",{sh:grey.has(i)?C.dk:null,c:C.nt}])],cont,236);
+ const hd=o=>({...o,sh:C.hd}),H=(t,o)=>[t,hd(o)],nv=x=>[x,{c:C.nt}];
  const rows=[
-  row([["BRANCHES",{vm:"r"}],["PREMIER SEMESTRE",{span:7}],["SECOND SEMESTRE",{span:7}],["TOTAL GENERAL",{span:2,vm:"r"}],["",{sh:DK,vm:"r"}],["EXAMEN DE REPECHAGE",{span:2,vm:"r"}]],210),
-  row([["",{vm:"c"}],["MAX.",{vm:"r"}],["TRAVAUX JOURNAL.",{span:2}],["MAX. EXAM.",{span:2,vm:"r"}],["TOTAL",{span:2,vm:"r"}],["MAX.",{vm:"r"}],["TRAVAUX JOURNAL.",{span:2}],["MAX. EXAM.",{span:2,vm:"r"}],["TOTAL",{span:2,vm:"r"}],["",{span:2,vm:"c"}],["",{sh:DK,vm:"c"}],["",{span:2,vm:"c"}]],210),
-  row([["",{vm:"c"}],["",{vm:"c"}],"1ère P","2ème P",["",{span:2,vm:"c"}],["",{span:2,vm:"c"}],["",{vm:"c"}],"3ème P","4ème P",["",{span:2,vm:"c"}],["",{span:2,vm:"c"}],["",{span:2,vm:"c"}],["",{sh:DK,vm:"c"}],"%","Sign. Prof."],210)];
+  row([H("BRANCHES",{vm:"r"}),H("PREMIER SEMESTRE",{span:7}),H("SECOND SEMESTRE",{span:7}),H("TOTAL GENERAL",{span:2,vm:"r"}),["",{sh:C.dk,vm:"r"}],H("EXAMEN DE REPECHAGE",{span:2,vm:"r"})],210),
+  row([H("",{vm:"c"}),H("MAX.",{vm:"r"}),H("TRAVAUX JOURNAL.",{span:2}),H("MAX. EXAM.",{span:2,vm:"r"}),H("TOTAL",{span:2,vm:"r"}),H("MAX.",{vm:"r"}),H("TRAVAUX JOURNAL.",{span:2}),H("MAX. EXAM.",{span:2,vm:"r"}),H("TOTAL",{span:2,vm:"r"}),H("",{span:2,vm:"c"}),["",{sh:C.dk,vm:"c"}],H("",{span:2,vm:"c"})],210),
+  row([H("",{vm:"c"}),H("",{vm:"c"}),H("1ère P"),H("2ème P"),H("",{span:2,vm:"c"}),H("",{span:2,vm:"c"}),H("",{vm:"c"}),H("3ème P"),H("4ème P"),H("",{span:2,vm:"c"}),H("",{span:2,vm:"c"}),H("",{span:2,vm:"c"}),["",{sh:C.dk,vm:"c"}],H("%"),H("Sign. Prof.")],210)];
  let dom="",sg=null,acc=0,dp=false;
  cours.forEach((c,j)=>{const g=c.dom+"|"+(c.sous||"");
   if(g!==sg){if(acc)rows.push(sub(acc,!dp));acc=0;sg=g;
-   if(c.dom!==dom){dom=c.dom;dp=/VELOPPEMENT/.test(c.dom);rows.push(row([[sa(c.dom),{span:17,al:"left",sh:GR1}],["",{sh:DK}],["",{span:2,sh:DK}]]))}
-   if(c.sous)rows.push(row([[c.sous.replace("Sous-domaine","Sous - domaine"),{span:17,al:"left",sh:GR}],["",{sh:DK}],["",{span:2,sh:DK}]]))}
+   if(c.dom!==dom){dom=c.dom;dp=/VELOPPEMENT/.test(c.dom);rows.push(row([[sa(c.dom),{span:17,al:"left",sh:C.dom}],["",{sh:C.dk}],["",{span:2,sh:C.dk}]]))}
+   if(c.sous)rows.push(row([[c.sous.replace("Sous-domaine","Sous - domaine"),{span:17,al:"left",sh:C.sous}],["",{sh:C.dk}],["",{span:2,sh:C.dk}]]))}
   acc+=c.max;const v=moi.cols.map(x=>x[j]),m=c.max;
-  rows.push(F([[NOMOFF[c.nom]||c.nom,{al:"left"}],m,v[0],v[1],2*m,v[2],4*m,v[3],m,v[4],v[5],2*m,v[6],4*m,v[7],8*m,v[8]]))});
- rows.push(sub(acc,!dp),bas("MAXIMA GENERAUX",maxi9,false),bas("TOTAUX",moi.tot,true,[["",{span:2,vm:"r",raw:repc}]]),bas("POURCENTAGE",pct,true,cont),bas("PLACE / NBRE D’ELEVES",rang,true,cont),ap("APPLICATION"),ap("CONDUITE"),F([["SIGNATURE",{al:"left"}],...Array(16).fill("")],cont,236));
+  rows.push(F([[NOMOFF[c.nom]||c.nom,{al:"left"}],m,nv(v[0]),nv(v[1]),2*m,nv(v[2]),4*m,nv(v[3]),m,nv(v[4]),nv(v[5]),2*m,nv(v[6]),4*m,nv(v[7]),8*m,nv(v[8])]))});
+ rows.push(sub(acc,!dp),bas("MAXIMA GENERAUX",maxi9,false,undefined,C.mx,null),bas("TOTAUX",moi.tot,true,[["",{span:2,vm:"r",raw:repc}]],C.tot,C.ttxt),bas("POURCENTAGE",pct,true,cont,C.pct,C.ptxt),bas("PLACE / NBRE D’ELEVES",rang,true,cont,C.plc,C.ltxt),ap("APPLICATION"),ap("CONDUITE"),F([["SIGNATURE",{al:"left"}],...Array(16).fill("")],cont,236));
  const sp=wp("",{sz:6}),st=k=>!!dec&&dec!==k;
  const top=tbl([1500,7998,1500],[tr([tc(wp("",{img:pic(X.flag,1000,750)}),1500),tc(wp("REPUBLIQUE DEMOCRATIQUE DU CONGO",{al:"center",b:1,sz:17})+wp("MINISTERE DE L’ENSEIGNEMENT PRIMAIRE, SECONDAIRE",{al:"center",b:1,sz:17})+wp("ET TECHNIQUE",{al:"center",b:1,sz:17}),7998),tc(wp("",{al:"right",img:pic(X.arms,900,750)}),1500)],650)]);
  const idt=tbl([774,...Array(24).fill(426)],[tr([tc(wp("N° ID.",{sz:14}),774),...Array.from({length:24},()=>tc(wp(""),426,{bd:1}))],230)]);
@@ -284,13 +290,13 @@ function docxEleve(e,X,first){
   +wp("- L’élève passe dans la classe supérieure (1)",{sz:13,st:st("Passe")})+wp("- L’élève double la classe (1)",{sz:13,st:st("Double")})+sp+foot
   +wp("(1) Biffer la mention inutile.",{sz:12})+wp("Note importante : Le bulletin est sans valeur s’il est raturé ou surchargé.",{sz:12,ind:400})+wp("Interdiction formelle de reproduire ce bulletin sous peine des sanctions prévues par la loi",{sz:12,it:1,al:"center"});
 }
-async function genererDocx(sel){
+async function genererDocx(sel,coul=true){
  const cours=db.cours.filter(c=>c.classe==="7ème"),els=liste("7ème"),E=db.ecole,media=[];let did=0;
  const tous=els.map(x=>colonnes(x,cours).tot),M=cours.reduce((s,c)=>s+c.max,0);
- const im={flag:await imgFlag(),arms:E.armoiries?await imgNB(E.armoiries):null,sceau:E.sceau?await imgNB(E.sceau):null};
+ const im={flag:await imgFlag(coul),arms:E.armoiries?await imgNB(E.armoiries,coul):null,sceau:E.sceau?await imgNB(E.sceau,coul):null};
  const pic=(m,mw,mh)=>{if(!m)return"";if(!m.n){media.push(m.b64);m.n=media.length}const z=Math.min(mw/m.w,mh/m.h),W=Math.round(m.w*z*635),H=Math.round(m.h*z*635),n=++did;
   return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${W}" cy="${H}"/><wp:docPr id="${n}" name="Image ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="Image ${n}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIm${m.n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${W}" cy="${H}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
- const X={cours,els,tous,M,E,pic,flag:im.flag,arms:im.arms,sceau:im.sceau};
+ const X={cours,els,tous,M,E,pic,coul,flag:im.flag,arms:im.arms,sceau:im.sceau};
  const body=sel.map((e,i)=>docxEleve(e,X,i===0)).join("");
  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',RT="http://schemas.openxmlformats.org/officeDocument/2006/relationships",o={createFolders:false},z=new JSZip();
  z.file("[Content_Types].xml",H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',o);
@@ -305,11 +311,8 @@ async function telecharger(tous){
  const els=liste("7ème"),sel=tous?els:els.filter(x=>x.k===vue.eleve);
  if(!sel.length)return msg("Aucun élève à télécharger.");
  try{
-  const blob=await genererDocx(sel),url=URL.createObjectURL(blob),nm=tous?"bulletins-7eme.docx":"bulletin-"+sel[0].nom.replace(/[^\w-]+/g,"_")+".docx";
-  const mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",fich=new File([blob],nm,{type:mime});window._fich=fich;
-  const peut=!!(navigator.canShare&&navigator.canShare({files:[fich]})),wv=/; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent),chrome="intent://"+location.host+location.pathname+location.search+"#Intent;scheme=https;package=com.android.chrome;end";
-  dialogue(`<h2>${ic("file")} Bulletin prêt</h2>${wv?`<p class="mut">Vous êtes dans une fenêtre intégrée, qui gère mal les fichiers. <a href="${chrome}">Ouvrez le site dans Chrome</a> puis recommencez.</p>`:""}${peut?`<p><button onclick="partagerFichier()">Ouvrir avec une application (WPS, Word…)</button></p>`:""}<p><a class="btnl" href="${url}" download="${nm}">Télécharger le fichier Word</a></p><p class="mut">Si le téléphone nomme le fichier « .zip », renommez-le en « .docx », puis ouvrez-le avec WPS Office ou Word. Ne le décompressez pas.</p><p class="mut">Nom du fichier : ${esc(nm)}</p>`);
-
+  const blob=await genererDocx(sel,vue.coul!==false),nm=tous?"bulletins-7eme.docx":"bulletin-"+sel[0].nom.replace(/[^\w-]+/g,"_")+".docx";
+  offrirFichier(blob,nm);
  }catch(e){msg("Téléchargement impossible.")}
 }
 
@@ -325,7 +328,7 @@ async function api(fn,args){
 }
 function charger(s){
  const d=vide();
- d.profs=s.profs.filter(p=>!p.admin).map(p=>({id:p.id,nom:p.nom,must:!!p.must,prov:p.prov||""}));
+ d.profs=s.profs.filter(p=>!p.admin).map(p=>({id:p.id,nom:p.nom,must:!!p.must,prov:p.prov||"",der:p.der||"",mailok:!!p.mailok}));if(user&&s.me){user.email=s.me.email||"";user.email_ok=!!s.me.email_ok}
  d.eleves=s.eleves.map(e=>({k:e.k,nom:e.nom,classe:e.classe,sexe:e.sexe||"",lieu:e.lieu||"",date:e.dnais||"",perm:e.perm||""}));
  d.cours=s.cours.map(c=>({k:c.k,classe:c.classe,nom:c.nom,max:+c.max,prof:c.prof||"",dom:c.dom||"",sous:c.sous||""}));
  const kv=s.kv||{};d.titulaires=kv.titulaires||{};d.verrou=kv.verrou||{};d.ecole=kv.ecole||{};Object.assign(d.seuils,kv.seuils||{});
@@ -402,17 +405,6 @@ async function ouvrir(){
  if(!ok&&!(c&&c.user&&c.user.id===user.id)){msg("Connexion impossible pour le moment. Réessayez.");tok=null;localStorage.removeItem("sess");return login()}
  page();
 }
-async function entrer(){
- const i=$("id").value.trim(),c=$("code").value;
- if(!i||!c)return msg("Entrez l’identifiant et le code.");
- try{
-  const r=await api("login",{p_ecole:ECOLE.id,p_id:i,p_code:c});
-  if(r.erreur)return msg(r.erreur==="bloque"?"Trop d’essais : réessayez dans 5 minutes.":r.erreur==="inactive"?"Cet espace est suspendu. Contactez SALVATEUR.":"Identifiant ou code incorrect.");
-  tok=r.token;user={id:r.id,nom:r.nom,admin:r.admin,must:r.must_change,ecole:r.ecole};
-  localStorage.setItem("sess",JSON.stringify({tok,user}));
-  await ouvrir();
- }catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
-}
 async function sortir(){
  if(enAttente()&&!confirm("Des modifications ne sont pas encore envoyées. Quitter quand même ?"))return;
  try{await api("logout",{p_token:tok})}catch(e){}
@@ -424,26 +416,30 @@ async function actualiser(){
  try{db=charger(await api("etat",{p_token:tok}));snap();cache();page();msg("Données actualisées.")}catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
 }
 function ecranCode(){
- $("app").innerHTML=`<section><h2>Choisir un nouveau code</h2>${user.must?"<p>Première connexion : choisissez votre code personnel (4 caractères minimum).</p>":""}<input id="cod1" type="password" placeholder="Code actuel"> <input id="cod2" type="password" placeholder="Nouveau code"> <button onclick="validerCode()">Enregistrer</button> ${user.must?"":'<button onclick="page()">Annuler</button>'}</section>`;
+ $("app").innerHTML=`<section><h2>Choisir un nouveau code</h2>${user.must?"<p>Première connexion : choisissez votre code personnel (6 caractères minimum ; 8 avec lettres et chiffres pour un préfet).</p>":""}<input id="cod1" type="password" placeholder="Code actuel"> <input id="cod2" type="password" placeholder="Nouveau code"><label class="mut"><input type="checkbox" onchange="['cod1','cod2'].forEach(i=>$(i).type=this.checked?'text':'password')"> Afficher les codes</label><br><button onclick="validerCode()">Enregistrer</button> ${user.must?"":'<button onclick="page()">Annuler</button>'}</section>`;
 }
 const changerCode=()=>ecranCode();
 async function validerCode(){
  try{
   const r=await api("change_code",{p_token:tok,p_ancien:$("cod1").value,p_nouveau:$("cod2").value});
-  if(r.erreur)return msg(r.erreur==="ancien"?"Le code actuel est incorrect.":"Le nouveau code est trop court (4 caractères minimum).");
+  if(r.erreur)return msg(r.erreur==="ancien"?"Le code actuel est incorrect.":"Code trop court ou trop simple : 6 caractères minimum (8 avec lettres et chiffres pour un préfet), différent de l’identifiant.");
   user.must=false;localStorage.setItem("sess",JSON.stringify({tok,user}));msg("Code changé.");page();
  }catch(e){msg(reseau(e)?"Pas de connexion internet.":"Erreur : "+(e.message||e))}
 }
 function genCode(){const a="abcdefghjkmnpqrstuvwxyz",n="23456789",v=crypto.getRandomValues(new Uint32Array(6));return[...v].map((x,i)=>i<4?a[x%a.length]:n[x%n.length]).join("")}
 function dialogue(h){let d=$("dlg");if(!d){d=document.createElement("div");d.id="dlg";document.body.appendChild(d)}d.innerHTML=`<div class="dlgb"><div class="dlgc">${h}<p style="text-align:right;margin:12px 0 0"><button class="sec" onclick="fermer()">Fermer</button></p></div></div>`}
 const fermer=()=>{const d=$("dlg");if(d)d.remove()};
+function offrirFichier(blob,nm){
+ const url=URL.createObjectURL(blob),mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",fich=new File([blob],nm,{type:mime});window._fich=fich;
+ const peut=!!(navigator.canShare&&navigator.canShare({files:[fich]})),wv=/; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent),chrome="intent://"+location.host+location.pathname+location.search+"#Intent;scheme=https;package=com.android.chrome;end";
+ dialogue(`<h2>${ic("file")} Fichier prêt</h2>${wv?`<p class="mut">Vous êtes dans une fenêtre intégrée, qui gère mal les fichiers. <a href="${chrome}">Ouvrez le site dans Chrome</a> puis recommencez.</p>`:""}${peut?`<p><button onclick="partagerFichier()">Ouvrir avec une application (WPS, Word…)</button></p>`:""}<p><a class="btnl" href="${url}" download="${nm}">Télécharger le fichier Word</a></p><p class="mut">Si le téléphone nomme le fichier « .zip », renommez-le en « .docx », puis ouvrez-le avec WPS Office ou Word. Ne le décompressez pas.</p><p class="mut">Nom du fichier : ${esc(nm)}</p>`);
+}
 async function partagerFichier(){try{await navigator.share({files:[window._fich],title:window._fich.name})}catch(e){if(e.name!=="AbortError")msg("Partage impossible : utilisez le bouton Télécharger.")}}
 function carteAcces(nom,id,code,titre,eid,enom){
  eid=eid||ECOLE.id;enom=enom||ECOLE.nom;
  window._cp=enom+"\nLien : "+lienEcole(eid)+"\nIdentifiant : "+id+"\nCode provisoire : "+code+"\n(Vous choisirez votre code personnel à la première connexion.)";
  dialogue(`<h2>${ic("key")} ${titre}</h2><p><b>${esc(nom)}</b></p><div class="ecole" style="font-size:1.05rem">Identifiant : <b>${esc(id)}</b><br>Code provisoire : <b>${esc(code)}</b></div><p class="mut">Notez ou copiez ce message maintenant : le code ne sera plus affiché ensuite.</p><button onclick="copier(window._cp)">Copier le message</button>`);
 }
-function compteForm(){return `<section><h2>${ic("key")} Mon compte</h2><p style="margin:0">${esc(user.nom)}<br><small class="mut">Identifiant : ${esc(user.id)}</small></p><p><button class="sec" onclick="changerCode()">Changer mon code</button></p></section>`}
 function profAddForm(){
  return `<section><h2>${ic("plus")} Ajouter un enseignant</h2><input id="pn" placeholder="Nom complet"><input id="pi" placeholder="Identifiant (ex. mukeba.jean)" autocapitalize="none"><input id="pc" value="${genCode()}" placeholder="Code provisoire"><button class="sec" onclick="$('pc').value=genCode()">Autre code</button> <button onclick="addProf()">Ajouter l’enseignant</button><p class="mut">Le code provisoire est à remettre à l’enseignant, qui choisira ensuite son propre code.</p></section>`;
 }
@@ -508,36 +504,33 @@ const ICO={
  percent:'<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
  plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
  book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'};
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24">${ICO[n]||""}</svg>`;
-const NAVIC={ecoles:"school",gestion:"sliders",saisie:"edit",bulletins:"file",proclamation:"award",tableau:"chart"};
+const NAVIC={suivi:"clock",ecoles:"school",gestion:"sliders",saisie:"edit",bulletins:"file",proclamation:"award",tableau:"chart"};
 const HERO='<svg viewBox="0 0 240 150"><defs><linearGradient id="hg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#2748c9"/><stop offset="1" stop-color="#7a4fe0"/></linearGradient></defs><circle cx="198" cy="38" r="24" fill="#f2a516"/><circle cx="40" cy="30" r="9" fill="#0f9d8a" opacity=".85"/><rect x="28" y="72" width="134" height="62" rx="5" fill="url(#hg)"/><polygon points="18,74 95,34 172,74" fill="#1b2f8f"/><circle cx="95" cy="60" r="7" fill="#f2a516"/><rect x="85" y="98" width="20" height="36" rx="3" fill="#fff"/><rect x="42" y="88" width="18" height="18" rx="3" fill="#fff" opacity=".9"/><rect x="130" y="88" width="18" height="18" rx="3" fill="#fff" opacity=".9"/><path d="M178 112l30-14 30 14-30 14z" fill="#151a33"/><path d="M190 120v12c10 6 24 6 36 0v-12" fill="none" stroke="#151a33" stroke-width="5"/><rect x="0" y="134" width="240" height="6" rx="3" fill="#cdd5f5"/></svg>';
-function login(){
- $("qui").innerHTML="";$("nav").innerHTML="";
- $("ecnom").textContent=ECOLE.id?ECOLE.nom:"SALVATEUR";$("sub").textContent=ECOLE.id?"Système SALVATEUR":"Système de gestion scolaire";
- if(!ECOLE.id){$("app").innerHTML=`<section><div class="hero">${HERO}</div><h2>${ic("school")} Bienvenue sur SALVATEUR</h2><p class="mut">Entrez le code de votre école pour accéder à son espace.</p><input id="ec" placeholder="Code de l’école (ex. tupendane-wote)" autocapitalize="none"> <button onclick="aller()">Accéder</button></section>`;return}
- $("app").innerHTML=`<section><div class="hero">${HERO}</div><h2>${ic("shield")} Connexion${ECOLE.id==="_"?"":" : "+esc(ECOLE.nom)}</h2><input id="id" placeholder="Identifiant" autocapitalize="none"> <input id="code" type="password" placeholder="Code"> <button onclick="entrer()">Se connecter</button></section>`;
-}
 function aller(){const v=$("ec").value.trim().toLowerCase();if(v)location.href=location.pathname+"?e="+encodeURIComponent(v)}
 function onglets(){
  if(user.ecole==="_")return[["ecoles","Mon espace"]];
- return user.admin?[["gestion","Gestion"],["bulletins","Bulletins"],["proclamation","Classement"],["tableau","Tableau"]]:[["saisie","Saisie"]];
+ return user.admin?[["gestion","Gestion"],["suivi","Suivi"],["bulletins","Bulletins"],["proclamation","Classement"],["tableau","Tableau"]]:[["saisie","Saisie"]];
 }
 function page(){
  const sup=user.ecole==="_";
- $("ecnom").textContent=sup?"SALVATEUR":(ECOLE.nom||"SALVATEUR");$("sub").textContent=sup?"Administration générale":"Système SALVATEUR";
- $("qui").innerHTML=`<span class="who"><span class="nm">${esc(user.nom)}</span><small id="stat"></small></span><button class="ib" title="Actualiser" onclick="actualiser()">${ic("refresh")}</button><button class="ib" title="Mon code" onclick="changerCode()">${ic("key")}</button><button class="ib" title="Quitter" onclick="sortir()">${ic("logout")}</button>`;majEtat();
+ $("ecnom").textContent=sup?"SALVATEUR":(ECOLE.nom||"SALVATEUR");setLogo();$("sub").textContent=sup?"Administration générale":"Système SALVATEUR";
+ $("qui").innerHTML=`<span class="who"><span class="nm">${esc(user.nom)}</span><small id="stat"></small></span>${user.admin&&!sup?`<button class="ib" style="position:relative" title="Notifications" onclick="ouvrirNotifs()">${ic("bell")}<span id="bdg" class="bdg"></span></button>`:""}<button class="ib" title="Actualiser" onclick="actualiser()">${ic("refresh")}</button><button class="ib" title="Mon code" onclick="changerCode()">${ic("key")}</button><button class="ib" title="Quitter" onclick="sortir()">${ic("logout")}</button>`;majEtat();majBadge();
+ if(!window._g){window._g=1;garde();if(user.admin&&!sup)pollJournal(true)}
  if(user.must){$("nav").innerHTML="";return ecranCode()}
  const T=onglets();if(!T.some(x=>x[0]===vue.onglet))vue.onglet=T[0][0];const o=vue.onglet;
  $("nav").innerHTML=T.length>1?T.map(([k,t])=>`<button class="${o===k?"on":""}" onclick="vue.onglet='${k}';page();scrollTo(0,0)">${ic(NAVIC[k])}<span>${t}</span></button>`).join(""):"";
- $("app").innerHTML=({ecoles:superPage,gestion:admin,saisie,bulletins,proclamation,tableau}[o])();
+ $("app").innerHTML=({ecoles:superPage,gestion:admin,suivi,saisie,bulletins,proclamation,tableau}[o])();
 }
 function proclamation(){
  const cl=vue.classe,i=vue.col||0,a=analyse(cl,i);
  if(!a.els.length||!a.cours.length)return `<section>${choix()}<p class="mut">La classe ${esc(cl)} n’a pas encore d’élèves ou de cours.</p></section>`;
  const tri=a.ok.slice().sort((x,y)=>y.t-x.t||x.e.nom.localeCompare(y.e.nom)),pl=r=>1+a.ok.filter(o=>o.t>r.t).length;
  const med=[["🥈","#8a94b8",1],["🥇","#f2a516",0],["🥉","#c9773c",2]].filter(m=>tri[m[2]]).map(([e,c,n])=>`<div style="background:${c};padding-top:${n===0?30:14}px"><b>${e}</b>${esc(tri[n].e.nom)}<small>${tri[n].p.toFixed(1)} %</small></div>`).join("");
- return `<section>${choix()}<h2>${ic("award")} Proclamation : ${esc(cl)}, ${COLS[i]}${db.ecole.annee?" ("+esc(db.ecole.annee)+")":""}</h2><div class="podium">${med}</div><div class="scroll"><table><tr><th>Place</th><th>Élève</th><th>Total /${a.M*FACT[i]}</th><th>%</th><th>Mention</th></tr>${tri.map(r=>`<tr><td><b>${pl(r)}</b></td><td>${esc(r.e.nom)}</td><td>${r.t}</td><td>${r.p.toFixed(1)}</td><td>${mention(r.p)}</td></tr>`).join("")}${a.rows.filter(r=>r.p===null).map(r=>`<tr><td>—</td><td>${esc(r.e.nom)}</td><td colspan="3" class="mut">Cotes incomplètes</td></tr>`).join("")}</table></div></section>`;
+ return `<section>${choix()}<h2>${ic("award")} Proclamation : ${esc(cl)}, ${COLS[i]}${db.ecole.annee?" ("+esc(db.ecole.annee)+")":""}</h2><p class="noprint"><select id="ordre"><option value="nom">Ordre alphabétique</option><option value="pct">Selon les pourcentages</option></select> <button onclick="exportListe(false)">${ic("download")} Word : cette classe</button> <button class="sec" onclick="exportListe(true)">Toutes les classes</button></p><div class="podium">${med}</div><div class="scroll"><table><tr><th>Place</th><th>Élève</th><th>Total /${a.M*FACT[i]}</th><th>%</th><th>Mention</th></tr>${tri.map(r=>`<tr><td><b>${pl(r)}</b></td><td>${esc(r.e.nom)}</td><td>${r.t}</td><td>${r.p.toFixed(1)}</td><td>${mention(r.p)}</td></tr>`).join("")}${a.rows.filter(r=>r.p===null).map(r=>`<tr><td>—</td><td>${esc(r.e.nom)}</td><td colspan="3" class="mut">Cotes incomplètes</td></tr>`).join("")}</table></div></section>`;
 }
 const bar=(l,v,t,m=100,k="")=>`<div class="b"><span title="${l}">${l}</span><div class="tr"><i class="${k}" style="width:${m?Math.min(100,100*v/m):0}%"></i></div><em>${t}</em></div>`;
 const bk=v=>v>=db.seuils.reussite?"ok":"ko";
@@ -580,7 +573,7 @@ async function chargerEcoles(){
   const L=await api("ecoles_liste",{p_token:tok}),el=$("sup");if(!el)return;
   const S=k=>L.reduce((a,e)=>a+(+e[k]||0),0),fd=d=>d?new Date(d).toLocaleString("fr-FR"):"aucune";
   el.innerHTML=`<div class="kpis">${kpi("school","linear-gradient(135deg,#2748c9,#6f8bff)",L.filter(e=>e.actif).length+" / "+L.length,"Écoles actives")}${kpi("users","linear-gradient(135deg,#0f9d8a,#38d6b8)",S("eleves"),"Élèves")}${kpi("book","linear-gradient(135deg,#f2a516,#ffcf6b)",S("profs"),"Enseignants")}${kpi("edit","linear-gradient(135deg,#7a4fe0,#a98bff)",S("cotes"),"Cotes enregistrées")}</div>
-<section><h2>${ic("school")} Les écoles (${L.length})</h2>${L.map(e=>`<div class="ecole"><b>${esc(e.nom)}</b> <span class="pill ${e.actif?"":"off"}">${e.actif?"Actif":"Suspendu"}</span><br><small class="mut">${esc(lienEcole(e.id))}</small><br><small>${e.eleves} élèves · ${e.profs} enseignants · ${e.cotes} cotes</small><br><small class="mut">Dernière modification : ${fd(e.derniere)} · ${e.modifs24} en 24 h</small><br><button onclick="detailEcole('${e.id}')">Détails et codes</button> <button class="sec" onclick="copier('${esc(lienEcole(e.id))}')">Copier le lien</button> <button class="sec" onclick="statutEcole('${e.id}',${!e.actif})">${e.actif?"Suspendre":"Réactiver"}</button> <button class="sec" onclick="exporterEcole('${e.id}')">${ic("download")} Sauvegarde</button></div>`).join("")||'<p class="mut">Aucune école pour le moment.</p>'}</section>
+<section><h2>${ic("school")} Les écoles (${L.length})</h2>${L.map(e=>`<div class="ecole"><b>${esc(e.nom)}</b> <span class="pill ${e.actif?"":"off"}">${e.actif?"Actif":"Suspendu"}</span><br><small class="mut">${esc(lienEcole(e.id))}</small><br><small>${e.eleves} élèves · ${e.profs} enseignants · ${e.cotes} cotes</small><br><small class="mut">Dernière modification : ${fd(e.derniere)} · ${e.modifs24} en 24 h</small><br><button onclick="detailEcole('${e.id}')">Détails et codes</button> <button class="sec" onclick="copier('${esc(lienEcole(e.id))}')">Copier le lien</button> <button class="sec" onclick="statutEcole('${e.id}',${!e.actif})">${e.actif?"Suspendre":"Réactiver"}</button> <button class="sec" onclick="exporterEcole('${e.id}')">${ic("download")} Sauvegarde</button> <button class="sec" onclick="deconnecterEcole('${e.id}')">Déconnecter tout le monde</button></div>`).join("")||'<p class="mut">Aucune école pour le moment.</p>'}</section>
 <section><h2>${ic("plus")} Nouvelle école</h2><input id="sn" placeholder="Nom de l’école"><input id="ss" placeholder="Code de l’école (ex. tupendane-wote)" autocapitalize="none"><input id="sc" value="${genCode()}" placeholder="Code provisoire du préfet"><button onclick="creerEcole()">Créer l’école</button><p class="mut">Le préfet se connecte avec l’identifiant <b>prefet</b> et ce code provisoire, puis choisit son propre code.</p></section>${compteForm()}`;
  }catch(e){erreurReseau(e)}
 }
@@ -589,6 +582,7 @@ function copier(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise
 async function creerEcole(){
  const n=$("sn").value.trim(),sl=$("ss").value.trim().toLowerCase(),c=$("sc").value.trim();
  if(!n||!sl||!c)return msg("Remplissez le nom, le code de l’école et le code provisoire.");
+ if(["admin","salvateur","_"].includes(sl))return msg("Ce code d’école est réservé.");
  try{const r=await api("ecole_creer",{p_token:tok,p_id:sl,p_nom:n,p_code:c});
   if(r.erreur)return msg(({id:"Code d’école : 2 à 40 caractères (minuscules, chiffres, tiret).",existe:"Ce code d’école existe déjà.",court:"Le code provisoire doit avoir 4 caractères au moins.",nom:"Nom trop court."})[r.erreur]||"Erreur.");
   chargerEcoles();carteAcces("Préfet des études","prefet",c,"École créée",sl,n)}catch(e){erreurReseau(e)}
@@ -597,7 +591,7 @@ async function statutEcole(id,a){try{await api("ecole_statut",{p_token:tok,p_id:
 async function detailEcole(id){
  try{
   const d=await api("ecole_detail",{p_token:tok,p_id:id});window._dn=d.nom;
-  dialogue(`<h2>${ic("school")} ${esc(d.nom)}</h2><b>Comptes</b>${d.profs.map(p=>`<div class="ecole"><b>${esc(p.nom)}</b> ${p.admin?'<span class="pill">Préfet</span>':""}${p.must_change?' <span class="pill off">code provisoire</span>':""}<br><small class="mut">Identifiant : ${esc(p.id)}</small>${p.must_change&&p.prov?`<br><small>Code provisoire : <b>${esc(p.prov)}</b></small>`:""}<br><button class="sec" onclick="codeCompte('${esc(id)}','${esc(p.id)}','${esc(p.nom)}')">${ic("key")} Nouveau code</button></div>`).join("")}<p style="margin:10px 0 2px"><b>Élèves par classe</b></p>${d.classes.map(c=>`<div>${esc(c.classe)} : ${c.n}</div>`).join("")||'<small class="mut">Aucun élève.</small>'}<p style="margin:10px 0 2px"><b>Dernières modifications</b></p>${d.journal.map(j=>`<div style="font-size:.78rem">${new Date(j.quand).toLocaleString("fr-FR")} · ${esc(j.qui)} · ${esc(j.detail||j.action)}</div>`).join("")||'<small class="mut">Aucune.</small>'}`);
+  dialogue(`<h2>${ic("school")} ${esc(d.nom)}</h2><b>Comptes</b>${d.profs.map(p=>`<div class="ecole"><b>${esc(p.nom)}</b> ${p.admin?'<span class="pill">Préfet</span>':""}${p.must_change?' <span class="pill off">code provisoire</span>':""}<br><small class="mut">Identifiant : ${esc(p.id)}</small>${p.must_change&&p.prov?`<br><small>Code provisoire : <b>${esc(p.prov)}</b></small>`:""}<br><button class="sec" onclick="codeCompte('${esc(id)}','${esc(p.id)}','${esc(p.nom)}')">${ic("key")} Nouveau code</button>${p.email_ok?` <span class="pill">e-mail confirmé</span> <button class="sec" onclick="retirerEmail('${esc(id)}','${esc(p.id)}')">Retirer l’e-mail</button>`:""}</div>`).join("")}<p style="margin:10px 0 2px"><b>Élèves par classe</b></p>${d.classes.map(c=>`<div>${esc(c.classe)} : ${c.n}</div>`).join("")||'<small class="mut">Aucun élève.</small>'}<p style="margin:10px 0 2px"><b>Dernières modifications</b></p>${d.journal.map(j=>`<div style="font-size:.78rem">${new Date(j.quand).toLocaleString("fr-FR")} · ${esc(j.qui)} · ${esc(j.detail||j.action)}</div>`).join("")||'<small class="mut">Aucune.</small>'}`);
  }catch(e){erreurReseau(e)}
 }
 async function codeCompte(ec,id,nom){
@@ -610,13 +604,179 @@ async function exporterEcole(id){try{const d=await api("exporter",{p_token:tok,p
 function sauvForm(){return `<section><h2>${ic("download")} Sauvegarde et journal</h2><p class="mut">Téléchargez une copie de toutes les données de l’école à chaque fin de période.</p><button onclick="exporterEcole('')">${ic("download")} Sauvegarder les données</button> <button class="sec" onclick="voirJournal()">Voir le journal</button><div id="jr"></div></section>`}
 async function voirJournal(){try{const L=await api("journal_lire",{p_token:tok});$("jr").innerHTML=L.length?`<div class="scroll"><table><tr><th>Date</th><th>Qui</th><th>Modification</th></tr>${L.map(x=>`<tr><td>${new Date(x.quand).toLocaleString("fr-FR")}</td><td>${esc(x.qui)}</td><td style="text-align:left">${esc(x.action)} : ${esc(x.detail)}</td></tr>`).join("")}</table></div>`:'<p class="mut">Journal vide.</p>'}catch(e){erreurReseau(e)}}
 async function demarrer(){
- const q=(new URLSearchParams(location.search).get("e")||"").toLowerCase().trim();
+ let q=(new URLSearchParams(location.search).get("e")||"").toLowerCase().trim();if(q==="admin"||q==="salvateur")q="_";
  try{const r=await api("ecole_info",{p_ecole:q,p_host:location.hostname});
   if(r&&r.id){ECOLE=r;try{localStorage.setItem("ecole_"+r.id,JSON.stringify(r))}catch(e){}}
   else if(q)msg("École introuvable : vérifiez le lien.");
  }catch(e){if(reseau(e)&&q){try{ECOLE=JSON.parse(localStorage.getItem("ecole_"+q)||"{}")}catch(x){}}else if(!reseau(e))msg("Erreur : "+(e.message||e))}
  try{const s=JSON.parse(localStorage.getItem("sess")||"null");if(s&&s.tok&&s.user&&ECOLE.id&&s.user.ecole===ECOLE.id){tok=s.tok;user=s.user;return ouvrir()}}catch(e){}
  login();
+}
+
+/* ---- élèves : modification par le préfet ---- */
+function elevesForm(){
+ const cl=vue.gc||CLASSES[0],L=liste(cl);
+ return `<section><h2>${ic("users")} Élèves</h2><select onchange="vue.gc=this.value;page()">${opts(CLASSES.map(c=>[c,c+" ("+liste(c).length+")"]),cl)}</select>${L.map(e=>`<div class="ecole"><b>${esc(e.nom)}</b> <small class="mut">${esc(e.sexe||"")}${e.perm?" · N° perm. "+esc(e.perm):""}</small><br><button class="sec" onclick="modifierEleve('${e.k}')">${ic("edit")} Modifier</button> <button class="sec" onclick="supprimerEleve('${e.k}')">Supprimer</button></div>`).join("")||'<p class="mut">Aucun élève dans cette classe.</p>'}</section>`;
+}
+function modifierEleve(k){
+ const e=db.eleves.find(x=>x.k===k);if(!e)return;
+ dialogue(`<h2>${ic("edit")} Modifier l’élève</h2><input id="en2" value="${esc(e.nom)}" placeholder="Nom complet"><select id="es2">${opts([["M","Garçon (M)"],["F","Fille (F)"]],e.sexe)}</select><input id="el2" value="${esc(e.lieu)}" placeholder="Né(e) à"><input id="ed2" value="${esc(e.date)}" placeholder="Date de naissance (jj/mm/aaaa)"><input id="ep2" value="${esc(e.perm)}" placeholder="N° perm."><select id="ec2">${opts(CLASSES.map(c=>[c,c]),e.classe)}</select><button onclick="validerEleve('${k}')">Enregistrer</button><p class="mut">Changer de classe ne déplace pas les cotes déjà saisies.</p>`);
+}
+function validerEleve(k){
+ const e=db.eleves.find(x=>x.k===k),n=$("en2").value.trim();if(!e||!n)return msg("Le nom est obligatoire.");
+ Object.assign(e,{nom:n,sexe:$("es2").value,lieu:$("el2").value.trim(),date:$("ed2").value.trim(),perm:$("ep2").value.trim(),classe:$("ec2").value});
+ fermer();save();page();msg("Élève modifié.");
+}
+function supprimerEleve(k){
+ const e=db.eleves.find(x=>x.k===k);if(!e||!confirm("Supprimer "+e.nom+" et toutes ses cotes ? Cette action est définitive."))return;
+ db.eleves=db.eleves.filter(x=>x.k!==k);save();page();
+}
+/* ---- notifications du préfet ---- */
+let jr=[];const cleLu=()=>"vu_"+ECOLE.id;
+const luQuand=()=>{const k=cleLu();if(!localStorage.getItem(k))localStorage.setItem(k,new Date().toISOString());return new Date(localStorage.getItem(k))};
+const nonLus=()=>{const l=luQuand();return jr.filter(x=>new Date(x.quand)>l&&x.qui!==user.id).length};
+function majBadge(){const b=$("bdg");if(!b||!user)return;const n=nonLus();b.textContent=n>99?"99+":n;b.style.display=n?"flex":"none"}
+async function pollJournal(init){
+ if(!user||!user.admin||user.ecole==="_"||!tok||(document.hidden&&!init))return;
+ try{
+  const L=(await api("journal_lire",{p_token:tok,p_depuis:jr.length?jr[0].quand:null,p_limite:init?150:60})).filter(x=>x.action!=="connexion"),vus=new Set(jr.map(x=>x.quand+x.qui+x.detail)),neufs=L.filter(x=>!vus.has(x.quand+x.qui+x.detail));
+  if(neufs.length){jr=[...neufs,...jr].slice(0,300);const n=neufs.filter(x=>x.qui!==user.id).length;
+   if(!init&&n){msg(n+" nouvelle(s) modification(s) : touchez la cloche.");alerteSysteme(n+" nouvelle(s) modification(s) dans SALVATEUR")}}
+  majBadge();
+ }catch(e){}
+}
+function alerteSysteme(t){if(document.hidden&&window.Notification&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification("SALVATEUR",{body:t})).catch(()=>{})}
+function grouper(L){
+ const G=[],M={};
+ L.forEach(x=>{
+  if(x.action==="cote"){const t=(x.detail||"").split(" / "),cours=t[1]||"?",per=(t[2]||"").split(" : ")[0],k=x.qui+"|"+cours+"|"+per;
+   if(M[k]){M[k].n++;if(new Date(x.quand)>new Date(M[k].quand))M[k].quand=x.quand}
+   else{M[k]={n:1,qui:x.qui,quand:x.quand,cours,per};G.push(M[k])}}
+  else G.push({qui:x.qui,quand:x.quand,txt:x.action+" : "+(x.detail||"")});
+ });
+ return G.map(g=>g.txt?g:{...g,txt:g.n+" cote(s) saisie(s) en "+g.cours+" ("+g.per+")"});
+}
+function ouvrirNotifs(){
+ const l=luQuand(),G=grouper(jr);
+ dialogue(`<h2>${ic("bell")} Notifications</h2>${G.length?G.map(g=>{const nv=new Date(g.quand)>l&&g.qui!==user.id;return `<div class="ecole" style="${nv?"background:color-mix(in srgb,var(--am) 24%,transparent);border-color:var(--am)":""}">${nv?'<span class="pill" style="background:var(--am);color:#000">NOUVEAU</span> ':""}<b>${esc(g.qui)}</b> · ${esc(g.txt)}<br><small class="mut">${new Date(g.quand).toLocaleString("fr-FR")}</small></div>`}).join(""):'<p class="mut">Aucune modification récente.</p>'}<p><button onclick="marquerLu()">Tout marquer comme lu</button> ${window.Notification&&Notification.permission==="default"?'<button class="sec" onclick="activerAlertes()">Activer les alertes</button>':""}</p>`);
+}
+function marquerLu(){localStorage.setItem(cleLu(),new Date().toISOString());fermer();majBadge()}
+function activerAlertes(){Notification.requestPermission().then(p=>{msg(p==="granted"?"Alertes activées sur ce téléphone (tant que le site reste ouvert).":"Alertes refusées.");fermer()})}
+setInterval(()=>pollJournal(false),120000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollJournal(false)});
+/* ---- sécurité : sorties et inactivité ---- */
+let derniere=Date.now(),alerteInact=false;
+["click","keydown","touchstart","input"].forEach(ev=>addEventListener(ev,()=>{derniere=Date.now()},{passive:true}));
+function garde(){history.pushState({g:1},"")}
+addEventListener("popstate",()=>{if(!user||window._sortie)return;if(confirm("Voulez-vous vraiment quitter la page ?")){window._sortie=true;history.back()}else garde()});
+addEventListener("beforeunload",e=>{if(user&&!window._sortie){e.preventDefault();e.returnValue=""}});
+async function fermerSession(m){try{await flush()}catch(e){}try{await api("logout",{p_token:tok})}catch(e){}tok=null;user=null;jr=[];localStorage.removeItem("sess");fermer();login();msg(m)}
+setInterval(()=>{
+ if(!user||!tok)return;const lim=(user.admin?15:30)*60000,idle=Date.now()-derniere;
+ if(idle>lim){alerteInact=false;fermerSession("Session fermée après une longue inactivité.")}
+ else if(idle>lim-60000&&!alerteInact){alerteInact=true;dialogue(`<h2>${ic("shield")} Toujours là ?</h2><p>Pour votre sécurité, la session se ferme dans une minute.</p><button onclick="derniere=Date.now();alerteInact=false;fermer()">Rester connecté</button>`)}
+},15000);
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* ---- résultats par promotion : Word ---- */
+const fmp=x=>String(Math.floor(x*10+1e-9)/10).replace(".",",");
+async function genererListeDocx(cls,i,ordre){
+ const E=db.ecole,G=[600,3998,1300,1100,1000,3000],H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',RT="http://schemas.openxmlformats.org/officeDocument/2006/relationships",o={createFolders:false};
+ const rg=(sp,b,h)=>tr(sp.map((t,k)=>tc(wp(String(t??""),{al:k===1?"left":"center",sz:20,b}),G[k],{bd:1,sh:b?GR:null})),h||330);
+ let body="",n=0;
+ cls.forEach(cl=>{
+  const a=analyse(cl,i);if(!a.els.length)return;
+  const pl=r=>r.p===null?"":1+a.ok.filter(q=>q.t>r.t).length,L=a.rows.slice();
+  L.sort(ordre==="pct"?(x,y)=>(y.p===null?-1:y.p)-(x.p===null?-1:x.p)||x.e.nom.localeCompare(y.e.nom):(x,y)=>x.e.nom.localeCompare(y.e.nom));
+  body+=(n++?wp("",{sz:2,pb:1}):"")+wp((E.ecole||ECOLE.nom||"").toUpperCase(),{al:"center",b:1,sz:26})+wp("RÉSULTATS DE LA CLASSE DE "+cl.toUpperCase()+" — "+COLS[i].toUpperCase()+(E.annee?" — ANNÉE SCOLAIRE "+E.annee:""),{al:"center",b:1,sz:22})+wp("Classés "+(ordre==="pct"?"selon les pourcentages":"par ordre alphabétique"),{al:"center",sz:18})+wp("",{sz:12})
+   +tbl(G,[rg(["N°","Nom et postnom","Total /"+a.M*FACT[i],"%","Place","Mention"],1,380),...L.map((r,k)=>rg([k+1,r.e.nom,r.t===undefined?"—":r.t,r.p===null?"—":fmp(r.p),pl(r),r.p===null?"Cotes incomplètes":mention(r.p)]))],1)
+   +wp("",{sz:16})+wp("Fait à ………………………, le ……/……/20……",{al:"right",sz:20})+wp("Le préfet des études",{al:"right",sz:20,b:1});
+ });
+ if(!body)throw new Error("vide");
+ const z=new JSZip();
+ z.file("[Content_Types].xml",H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',o);
+ z.file("_rels/.rels",H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="word/document.xml"/></Relationships>`,o);
+ z.file("word/document.xml",H+`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="700" w:right="454" w:bottom="700" w:left="454" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`,o);
+ return z.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+async function exportListe(tous){
+ if(typeof JSZip==="undefined")return msg("Le module Word n’a pas pu se charger. Vérifiez la connexion internet.");
+ const i=vue.col||0,ordre=$("ordre").value,cls=tous?mesClasses().filter(c=>liste(c).length&&db.cours.some(x=>x.classe===c)):[vue.classe];
+ if(!cls.length)return msg("Aucune classe à exporter.");
+ try{const b=await genererListeDocx(cls,i,ordre);offrirFichier(b,"resultats-"+(tous?"toutes-les-classes":vue.classe.replace(/[^\w-]+/g,"_"))+"-"+(ordre==="pct"?"pourcentage":"alphabetique")+".docx")}
+ catch(e){msg("Aucun résultat à exporter pour cette période.")}
+}
+
+/* ---- logo, connexion à deux étapes, code oublié, e-mail ---- */
+const LOGOSVG=document.querySelector(".logo").innerHTML;
+function setLogo(){document.querySelector(".logo").innerHTML=ECOLE.logo?`<img src="${ECOLE.logo}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`:LOGOSVG}
+function logoForm(){return `<section><h2>${ic("school")} Logo de l’école</h2><p class="mut">Il s’affiche en haut des pages et sur l’écran de connexion de votre école.</p>${ECOLE.logo?`<p><img src="${ECOLE.logo}" height="64" style="border-radius:10px"></p>`:""}<input type="file" accept="image/*" onchange="chargerLogo(this.files[0])">${ECOLE.logo?' <button class="sec" onclick="retirerLogo()">Retirer le logo</button>':""}</section>`}
+function chargerLogo(f){
+ if(!f)return;const im=new Image();
+ im.onload=async()=>{const c=document.createElement("canvas"),z=Math.min(1,256/Math.max(im.width,im.height));c.width=Math.round(im.width*z);c.height=Math.round(im.height*z);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+  const d=c.toDataURL("image/jpeg",.85);
+  try{const r=await api("logo_definir",{p_token:tok,p_data:d});if(r.erreur)return msg("Image trop lourde ou invalide.");ECOLE.logo=d;try{localStorage.setItem("ecole_"+ECOLE.id,JSON.stringify(ECOLE))}catch(e){}page();msg("Logo enregistré.")}catch(e){erreurReseau(e)}};
+ im.onerror=()=>msg("Image illisible.");im.src=URL.createObjectURL(f);
+}
+async function retirerLogo(){try{await api("logo_definir",{p_token:tok,p_data:""});ECOLE.logo=null;try{localStorage.setItem("ecole_"+ECOLE.id,JSON.stringify(ECOLE))}catch(e){}page()}catch(e){erreurReseau(e)}}
+function login(){
+ $("qui").innerHTML="";$("nav").innerHTML="";setLogo();
+ $("ecnom").textContent=ECOLE.id?ECOLE.nom:"SALVATEUR";$("sub").textContent=ECOLE.id?"Système SALVATEUR":"Système de gestion scolaire";
+ const lg=ECOLE.logo?`<div class="hero"><img src="${ECOLE.logo}" alt="" style="width:110px;height:110px;object-fit:cover;border-radius:18px;box-shadow:0 4px 14px #0003"></div>`:`<div class="hero">${HERO}</div>`;
+ if(!ECOLE.id){$("app").innerHTML=`<section>${lg}<h2>${ic("school")} Bienvenue sur SALVATEUR</h2><p class="mut">Entrez le code de votre école pour accéder à son espace.</p><input id="ec" placeholder="Code de l’école (ex. tupendane-wote)" autocapitalize="none"> <button onclick="aller()">Accéder</button><p class="mut" style="margin:14px 0 0"><a href="?e=_">Accès administrateur</a></p></section>`;return}
+ $("app").innerHTML=`<section>${lg}<h2>${ic("shield")} Connexion${ECOLE.id==="_"?" administrateur":" : "+esc(ECOLE.nom)}</h2><input id="id" placeholder="Identifiant" autocapitalize="none"><input id="code" type="password" placeholder="Code"><label class="mut"><input type="checkbox" onchange="$('code').type=this.checked?'text':'password'"> Afficher le code</label><br><button onclick="entrer()">Se connecter</button><p class="mut" style="margin:12px 0 0"><a href="#" onclick="ecranOubli();return false">Code oublié ?</a>${ECOLE.id==="_"?"":' · <a href="?e=_">Administrateur</a>'}</p></section>`;
+}
+const erreurLogin=x=>({bloque:"Trop d’essais : réessayez plus tard (jusqu’à une heure).",inactive:"Cet espace est suspendu. Contactez SALVATEUR.",attendre:"Un code vient d’être envoyé. Patientez une minute.",code:"Code de confirmation incorrect ou expiré."})[x]||"Identifiant ou code incorrect.";
+async function ouvrirSession(r){tok=r.token;user={id:r.id,nom:r.nom,admin:r.admin,must:r.must_change,ecole:r.ecole,email:r.email||"",email_ok:!!r.email_ok};localStorage.setItem("sess",JSON.stringify({tok,user}));await ouvrir()}
+async function entrer(){
+ const i=$("id").value.trim(),c=$("code").value;
+ if(!i||!c)return msg("Entrez l’identifiant et le code.");
+ try{
+  const r=await api("login",{p_ecole:ECOLE.id,p_id:i,p_code:c});
+  if(r.etape===2){window._ref=r.ref;return ecranEtape2(r.email)}
+  if(r.erreur)return msg(erreurLogin(r.erreur));
+  await ouvrirSession(r);
+ }catch(e){erreurReseau(e)}
+}
+function ecranEtape2(mail){$("app").innerHTML=`<section><h2>${ic("shield")} Vérification par e-mail</h2><p>Un code à 6 chiffres vient d’être envoyé à <b>${esc(mail)}</b>. Il est valable 10 minutes.</p><input id="otp" inputmode="numeric" maxlength="6" placeholder="Code à 6 chiffres" autocomplete="one-time-code"><button onclick="validerEtape2()">Valider</button> <button class="sec" onclick="login()">Annuler</button><p class="mut">Code non reçu ? Vérifiez les courriers indésirables, ou demandez à l’administrateur de retirer l’e-mail de sécurité.</p></section>`}
+async function validerEtape2(){try{const r=await api("login_verifier",{p_ref:window._ref,p_code:$("otp").value.trim()});if(r.erreur)return msg(erreurLogin(r.erreur));await ouvrirSession(r)}catch(e){erreurReseau(e)}}
+function ecranOubli(){$("app").innerHTML=`<section><h2>${ic("key")} Code oublié</h2><p class="mut">Si un e-mail de sécurité est enregistré sur votre compte, un code vous y sera envoyé. Sinon, demandez un nouveau code à votre préfet (ou à l’administrateur si vous êtes préfet).</p><input id="oid" placeholder="Identifiant" autocapitalize="none"><button onclick="oubliEnvoyer()">Envoyer le code par e-mail</button><div id="oub"></div><p><a href="#" onclick="login();return false">Retour à la connexion</a></p></section>`}
+async function oubliEnvoyer(){const i=$("oid").value.trim();if(!i)return msg("Entrez votre identifiant.");try{await api("oubli_demander",{p_ecole:ECOLE.id,p_id:i});window._oi=i;$("oub").innerHTML=`<p>Si un e-mail est enregistré, un code vient d’être envoyé (valable 10 minutes).</p><input id="oc" inputmode="numeric" maxlength="6" placeholder="Code reçu par e-mail"><input id="on" type="password" placeholder="Nouveau code"><button onclick="oubliValider()">Changer mon code</button>`}catch(e){erreurReseau(e)}}
+async function oubliValider(){try{const r=await api("oubli_valider",{p_ecole:ECOLE.id,p_id:window._oi,p_code:$("oc").value.trim(),p_nouveau:$("on").value});if(r.erreur)return msg(r.erreur==="court"?"Nouveau code trop court ou trop simple (6 caractères minimum ; 8 avec lettres et chiffres pour un préfet).":"Code incorrect ou expiré.");msg("Code changé. Connectez-vous.");login()}catch(e){erreurReseau(e)}}
+function compteForm(){
+ const mail=user.email_ok?`<p class="mut" style="margin:0">E-mail de sécurité : <b>${esc(user.email)}</b> <span class="pill">confirmé</span></p><p><button class="sec" onclick="retirerEmailMoi()">Retirer l’e-mail</button></p>`
+  :`<p class="mut" style="margin:0">${user.email?"E-mail en attente de confirmation : <b>"+esc(user.email)+"</b>":"Aucun e-mail de sécurité."}</p><input id="em" type="email" placeholder="Votre adresse e-mail" value="${esc(user.email||"")}"><button class="sec" onclick="demanderEmail()">Envoyer le code de confirmation</button><div id="emb"></div>`;
+ return `<section><h2>${ic("key")} Mon compte</h2><p style="margin:0">${esc(user.nom)}<br><small class="mut">Identifiant : ${esc(user.id)}</small></p><p><button class="sec" onclick="changerCode()">Changer mon code</button></p><h2 style="margin-top:14px">${ic("shield")} Confirmation par e-mail</h2>${mail}<p class="mut" style="margin-bottom:0">Avec un e-mail confirmé (préfet ou administrateur), un code à 6 chiffres est demandé à chaque connexion, et un code oublié peut être récupéré par e-mail.</p></section>`;
+}
+async function demanderEmail(){
+ const e=$("em").value.trim();
+ try{const r=await api("email_demander",{p_token:tok,p_email:e});
+  if(r.erreur)return msg(({email:"Adresse e-mail invalide.",mail_non_configure:"L’envoi d’e-mails n’est pas encore activé par l’administrateur.",attendre:"Un code vient d’être envoyé. Patientez une minute."})[r.erreur]||"Erreur.");
+  window._eref=r.ref;user.email=e;$("emb").innerHTML=`<input id="ec6" inputmode="numeric" maxlength="6" placeholder="Code reçu par e-mail"><button onclick="confirmerEmail()">Confirmer</button>`;msg("Code envoyé par e-mail.");
+ }catch(x){erreurReseau(x)}
+}
+async function confirmerEmail(){try{const r=await api("email_confirmer",{p_token:tok,p_ref:window._eref,p_code:$("ec6").value.trim()});if(r.erreur)return msg("Code incorrect ou expiré.");user.email_ok=true;localStorage.setItem("sess",JSON.stringify({tok,user}));cache();page();msg("E-mail confirmé.")}catch(x){erreurReseau(x)}}
+async function retirerEmailMoi(){const c=prompt("Entrez votre code pour retirer l’e-mail de sécurité :");if(!c)return;try{const r=await api("email_retirer",{p_token:tok,p_code:c});if(r.erreur)return msg("Code incorrect.");user.email="";user.email_ok=false;localStorage.setItem("sess",JSON.stringify({tok,user}));page();msg("E-mail retiré.")}catch(x){erreurReseau(x)}}
+async function deconnecterEcole(id){if(!confirm("Déconnecter tous les appareils de cette école ?"))return;try{await api("ecole_deconnecter",{p_token:tok,p_id:id});msg("Tous les appareils sont déconnectés.")}catch(e){erreurReseau(e)}}
+async function retirerEmail(ec,id){if(!confirm("Retirer l’e-mail de sécurité de ce compte ?"))return;try{await api("ecole_email_retirer",{p_token:tok,p_ecole:ec,p_id:id});fermer();msg("E-mail retiré.")}catch(e){erreurReseau(e)}}
+/* ---- suivi des enseignants et des cours ---- */
+const PBASE=["P1","P2","Ex1","P3","P4","Ex2"],PLAB={P1:"1ère période",P2:"2ème période",Ex1:"Examen 1",P3:"3ème période",P4:"4ème période",Ex2:"Examen 2"};
+function echeancesForm(){
+ const E=db.seuils.echeances||{};
+ return `<section><h2>${ic("clock")} Dates limites de saisie</h2>${PBASE.map(p=>`<label>${PLAB[p]} <input type="date" value="${esc(E[p]||"")}" onchange="(db.seuils.echeances=db.seuils.echeances||{})['${p}']=this.value;save();msg('Date enregistrée.')"></label>`).join("<br>")}<p class="mut">Après la date limite, un cours non terminé apparaît « en retard » dans le Suivi.</p></section>`;
+}
+const relatif=d=>{if(!d)return"jamais connecté";const j=Math.floor((Date.now()-new Date(d))/864e5);return j<1?"aujourd’hui":j===1?"hier":"il y a "+j+" jours"};
+function suivi(){
+ const p=vue.sp||"P1",lim=(db.seuils.echeances||{})[p],tard=!!lim&&new Date(lim+"T23:59:59")<new Date();
+ const stat=(got,exp)=>exp===0?["Sans élève","mut"]:got>=exp?["Terminé",""]:got===0?[tard?"En retard":"Non commencé",tard?"off":"mut"]:[tard?"En retard":"En cours",tard?"off":"am"];
+ const L=db.cours.map(c=>{const el=liste(c.classe),exp=el.length,got=el.filter(e=>db.notes[e.k+c.k+p]!==undefined).length;return{c,exp,got,s:stat(got,exp)}});
+ const P={};L.forEach(l=>{const k=l.c.prof||"";const o=P[k]=P[k]||{exp:0,got:0,L:[]};o.exp+=l.exp;o.got+=l.got;o.L.push(l)});
+ const nom=k=>(db.profs.find(x=>x.id===k)||{nom:"Sans enseignant"}).nom,der=k=>(db.profs.find(x=>x.id===k)||{}).der;
+ const T=Object.keys(P).map(k=>({k,...P[k],s:stat(P[k].got,P[k].exp),pct:P[k].exp?100*P[k].got/P[k].exp:0,tard:P[k].L.filter(l=>l.s[0]==="En retard"||(tard&&l.got<l.exp))})).sort((a,b)=>(b.tard.length>0)-(a.tard.length>0)||a.pct-b.pct);
+ window._rel={};
+ const nbF=L.filter(l=>l.exp&&l.got>=l.exp).length,nbT=T.filter(t=>t.tard.length&&t.k).length,sans=L.filter(l=>!l.c.prof).length;
+ return `<section><div class="noprint"><select onchange="vue.sp=this.value;page()">${opts(PBASE.map(x=>[x,PLAB[x]]),p)}</select></div><h2>${ic("clock")} Suivi de la saisie : ${PLAB[p]}</h2><p class="mut" style="margin-top:0">${lim?"Date limite : "+new Date(lim).toLocaleDateString("fr-FR")+(tard?" (dépassée)":""):"Aucune date limite définie (voir Gestion)."}</p><div class="kpis">${kpi("check","linear-gradient(135deg,#0f9d8a,#38d6b8)",nbF+" / "+L.length,"Cours terminés")}${kpi("clock","linear-gradient(135deg,#e5484d,#ff8a8e)",nbT,"Enseignants en retard")}${kpi("users","linear-gradient(135deg,#f2a516,#ffcf6b)",sans,"Cours sans enseignant")}</div></section>
+<section><h2>${ic("users")} Enseignants</h2>${T.map(t=>{window._rel[t.k]="Bonjour "+nom(t.k)+", la saisie des cotes ("+PLAB[p]+") n’est pas terminée pour : "+t.L.filter(l=>l.got<l.exp).map(l=>l.c.classe+" "+l.c.nom).join(", ")+". Merci de la terminer.";return `<div class="ecole"><b>${esc(nom(t.k))}</b> <span class="pill ${t.s[1]}">${t.s[0]}</span><br><small class="mut">${t.k?"Dernière connexion : "+relatif(der(t.k))+" · ":""}${t.L.length} cours</small>${bar("",t.pct,t.pct.toFixed(0)+" %",100,t.pct>=100?"ok":t.tard.length?"ko":"")}${t.tard.length&&t.k?`<button class="sec" onclick="copier(window._rel['${esc(t.k)}'])">Copier un rappel</button>`:""}</div>`}).join("")||'<p class="mut">Aucun cours.</p>'}</section>
+<section><h2>${ic("book")} Cours</h2><div class="scroll"><table><tr><th>Classe</th><th>Cours</th><th>Enseignant</th><th>Saisie</th><th>État</th></tr>${L.sort((a,b)=>(b.s[1]==="off")-(a.s[1]==="off")).map(l=>`<tr><td>${esc(l.c.classe)}</td><td style="text-align:left">${esc(l.c.nom)}</td><td>${l.c.prof?esc(nom(l.c.prof)):'<b style="color:var(--rs)">Aucun</b>'}</td><td>${l.got}/${l.exp}</td><td><span class="pill ${l.s[1]}">${l.s[0]}</span></td></tr>`).join("")}</table></div></section>`;
 }
 window.addEventListener("online",()=>{hors=false;flush();majEtat()});
 window.addEventListener("offline",majEtat);
