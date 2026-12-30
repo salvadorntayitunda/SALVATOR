@@ -22,6 +22,7 @@ section>input:not([type=file]):not([type=checkbox]){width:100%}
 #dlg .dlgb{position:fixed;inset:0;background:#0009;z-index:9;display:grid;place-items:center;padding:14px}#dlg .dlgc{background:var(--card);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:88vh;overflow:auto}.btnl{display:inline-block;background:var(--ac);color:#fff;padding:11px 16px;border-radius:10px;text-decoration:none;font-weight:700}
 .bdg{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--am);color:#000;font-size:.68rem;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 4px}.dlgc input,.dlgc select{width:100%}
 .pill.am{background:color-mix(in srgb,var(--am) 26%,transparent);color:#a86400}.pill.mut{background:color-mix(in srgb,var(--mut) 20%,transparent);color:var(--mut)}
+.ecole input{width:100%}.ecole input.mx{width:7em}.ecole label input{width:7em}
 .ib{background:#ffffff26;border:0;color:#fff;width:34px;height:34px;padding:0;margin:0 0 0 4px;border-radius:10px;display:inline-grid;place-items:center}
 main{max-width:920px;margin:auto;padding:12px}
 section{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #1a24500f}
@@ -158,11 +159,12 @@ function ecoleForm(){
  return `<section><h2>Informations de l’école</h2>${f.map(([k,t])=>`<input placeholder="${t}" value="${esc(E[k]||"")}" onchange="db.ecole.${k}=this.value;save()">`).join(" ")}</section>`;
 }
 function bulletins(){
- if(vue.classe==="7ème"&&db.cours.some(c=>c.classe==="7ème"&&c.dom)&&liste("7ème").length)return bulletin7();
- return bulletinsSimple();
+ if(vue.edit&&user.admin)return modele();
+ if(db.cours.some(c=>c.classe===vue.classe&&c.dom)&&liste(vue.classe).length)return bulletin7();
+ return bandeauModele()+bulletinsSimple();
 }
 function bulletin7(imp){
- const cl="7ème",cours=db.cours.filter(c=>c.classe===cl),els=liste(cl);
+ const cl=vue.classe,cours=db.cours.filter(c=>c.classe===cl),els=liste(cl);
  const e=els.find(x=>x.k===vue.eleve)||els[0];vue.eleve=e.k;
  const moi=colonnes(e,cours),tous=els.map(x=>colonnes(x,cours).tot),M=cours.reduce((s,c)=>s+c.max,0),E=db.ecole;
  const cell=x=>x===undefined?'<td class="vide"></td>':`<td>${x}</td>`;
@@ -174,27 +176,27 @@ function bulletin7(imp){
  const rang=moi.tot.map((t,i)=>t===undefined?"":1+tous.filter(o=>o[i]>t).length+"/"+els.length);
  const inp=(k,p)=>`<input value="${esc(db.conduite[e.k+k+p]||"")}" onchange="db.conduite['${e.k+k+p}']=this.value;save()">`;
  const ap=k=>`<tr><th style="text-align:left">${k}</th>${td(["",inp(k,"P1"),inp(k,"P2"),"","","",""])}${td(["",inp(k,"P3"),inp(k,"P4"),"","","",""])}<td></td><td></td><td></td><td></td></tr>`;
- const sub=a=>`<tr class="st"><td style="text-align:left">Sous-total</td>${td([a,"","",2*a,"",4*a,""])}${td([a,"","",2*a,"",4*a,""])}${td([8*a,""])}<td></td><td></td></tr>`;
- let rows="",dom="",sg=null,acc=0;
+ const sub=g=>{const a=g.reduce((t,j)=>t+cours[j].max,0),sm=i=>{const xs=g.map(j=>moi.cols[i][j]);return xs.some(x=>x===undefined)?"":xs.reduce((t,x)=>t+x,0)};return `<tr class="st"><td style="text-align:left">Sous-total</td>${td([a,sm(0),sm(1),2*a,sm(2),4*a,sm(3)])}${td([a,sm(4),sm(5),2*a,sm(6),4*a,sm(7)])}${td([8*a,sm(8)])}<td></td><td></td></tr>`};
+ let rows="",dom="",sg=null,grp=[];
  cours.forEach((c,j)=>{
   const g=c.dom+"|"+(c.sous||"");
-  if(g!==sg){if(acc)rows+=sub(acc);acc=0;sg=g;
+  if(g!==sg){if(grp.length)rows+=sub(grp);grp=[];sg=g;
    if(c.dom!==dom){dom=c.dom;rows+=`<tr class="dom"><td colspan="19">${esc(c.dom)}</td></tr>`}
    if(c.sous)rows+=`<tr class="dom"><td colspan="19">${esc(c.sous)}</td></tr>`}
-  acc+=c.max;
+  grp.push(j);
   const v=moi.cols.map(col=>col[j]),m=c.max;
   rows+=`<tr><td style="text-align:left">${esc(c.nom)}</td><td>${m}</td>${cell(v[0])}${cell(v[1])}<td>${2*m}</td>${cell(v[2])}<td>${4*m}</td>${cell(v[3])}<td>${m}</td>${cell(v[4])}${cell(v[5])}<td>${2*m}</td>${cell(v[6])}<td>${4*m}</td>${cell(v[7])}<td>${8*m}</td>${cell(v[8])}<td></td><td></td></tr>`;
  });
- rows+=sub(acc);
+ rows+=sub(grp);
  const dec=db.decision[e.k]||"";const st=k=>dec&&dec!==k?'text-decoration:line-through':'';
- return `<section class="bul">${imp?"":`<div class="noprint"><h2>Bulletins</h2><select onchange="vue.classe=this.value;vue.choisi=1;page()">${opts(mesClasses().map(c=>[c,c]),cl)}</select> <select onchange="vue.eleve=this.value;page()">${opts(els.map(x=>[x.k,x.nom]),e.k)}</select> <button onclick="telecharger(false)">Word : ce bulletin</button> <button onclick="telecharger(true)">Word : toute la classe</button> <select onchange="vue.coul=this.value==='1'"><option value="1">En couleur</option><option value="0" ${vue.coul===false?"selected":""}>Noir et blanc</option></select></div>`}
+ return `<section class="bul">${imp?"":`<div class="noprint"><h2>Bulletins</h2><select onchange="vue.classe=this.value;vue.choisi=1;page()">${opts(mesClasses().map(c=>[c,c]),cl)}</select> <select onchange="vue.eleve=this.value;page()">${opts(els.map(x=>[x.k,x.nom]),e.k)}</select> <button onclick="telecharger(false)">Word : ce bulletin</button> <button onclick="telecharger(true)">Word : toute la classe</button> <select onchange="vue.coul=this.value==='1'"><option value="1">En couleur</option><option value="0" ${vue.coul===false?"selected":""}>Noir et blanc</option></select> <button class="sec" onclick="vue.edit=true;page()">Modifier le modèle</button></div>`}
 <div class="hd"><div class="fl">${DRAPEAU}</div><div class="en"><b>RÉPUBLIQUE DÉMOCRATIQUE DU CONGO<br>MINISTÈRE DE L’ENSEIGNEMENT PRIMAIRE, SECONDAIRE<br>ET TECHNIQUE</b></div><div class="fl">${E.armoiries?`<img src="${E.armoiries}">`:""}</div></div>
 <div>N° ID. ${boxes(17,"")}</div>
-<div class="cols2"><div>PROVINCE : <b>${esc(E.province||"")}</b><br>VILLE : <b>${esc(E.ville||"")}</b><br>COMMUNE / TERRITOIRE : <b>${esc(E.commune||"")}</b><br>ÉCOLE : <b>${esc(E.ecole||"")}</b><br>CODE : ${boxes(10,E.code)}</div><div>ÉLÈVE : <b>${esc(e.nom)}</b> &nbsp; SEXE : <b>${esc(e.sexe||"")}</b><br>NÉ(E) À : <b>${esc(e.lieu||"")}</b> &nbsp; LE : <b>${esc(e.date||"")}</b><br>CLASSE : <b>7ème EB</b><br>N° PERM. : ${boxes(12,e.perm)}</div></div>
-<div class="bt">BULLETIN DE LA 7<sup>ème</sup> ANNÉE CYCLE TERMINAL DE L’ÉDUCATION DE BASE (CTEB) &nbsp; ANNÉE SCOLAIRE ${esc(E.annee||"")}</div>
+<div class="cols2"><div>PROVINCE : <b>${esc(E.province||"")}</b><br>VILLE : <b>${esc(E.ville||"")}</b><br>COMMUNE / TERRITOIRE : <b>${esc(E.commune||"")}</b><br>ÉCOLE : <b>${esc(E.ecole||"")}</b><br>CODE : ${boxes(10,E.code)}</div><div>ÉLÈVE : <b>${esc(e.nom)}</b> &nbsp; SEXE : <b>${esc(e.sexe||"")}</b><br>NÉ(E) À : <b>${esc(e.lieu||"")}</b> &nbsp; LE : <b>${esc(e.date||"")}</b><br>CLASSE : <b>${esc(libClasse(cl))}</b><br>N° PERM. : ${boxes(12,e.perm)}</div></div>
+<div class="bt">${esc(titreBul(cl))} &nbsp; ANNEE SCOLAIRE ${esc(E.annee||"")}</div>
 <div class="scroll"><table><tr><th rowspan="2">BRANCHES</th><th colspan="7">PREMIER SEMESTRE</th><th colspan="7">SECOND SEMESTRE</th><th colspan="2">TOTAL GÉNÉRAL</th><th colspan="2">EXAMEN DE REPÊCHAGE</th></tr>
 <tr>${["Max","1ère P","2ème P","Max exam.","Exam.","Max total","Total","Max","3ème P","4ème P","Max exam.","Exam.","Max total","Total","Max","Total","%","Sign. prof."].map(x=>`<th>${x}</th>`).join("")}</tr>
-${rows}${bas("Maxima généraux",maxi9)}${bas("Totaux",moi.tot.map(x=>x===undefined?"":x))}${bas("Pourcentage",pct)}${bas("Place / Nbre d’élèves",rang)}${ap("Application")}${ap("Conduite")}<tr><th style="text-align:left">Signature</th>${"<td></td>".repeat(18)}</tr></table></div>
+${rows}${bas("Maxima généraux",maxi9)}${bas("Totaux",moi.tot.map(x=>x===undefined?"":x))}${bas("Pourcentage",pct)}${bas("Place / Nbre d’élèves",rang)}${ap("Application")}${ap("Conduite")}<tr><th style="text-align:left">Signature</th><td></td><td colspan="2"></td>${"<td></td>".repeat(4)}<td></td><td colspan="2"></td>${"<td></td>".repeat(8)}</tr></table></div>
 ${imp?"":`<p class="noprint">Décision : <select onchange="db.decision['${e.k}']=this.value;save();page()">${opts([["","—"],["Repêchage","Examen de repêchage"],["Passe","L’élève passe dans la classe supérieure"],["Double","L’élève double la classe"]],dec)}</select></p>`}
 <p style="${st('Repêchage')}">– L’élève ne pourra passer dans la classe supérieure s’il n’a subi avec succès un examen de repêchage en <input style="width:12em" value="${esc(db.decision[e.k+"R"]||"")}" onchange="db.decision['${e.k}R']=this.value;save()"></p>
 <p style="${st('Passe')}">– L’élève passe dans la classe supérieure (1)</p><p style="${st('Double')}">– L’élève double la classe (1)</p>
@@ -259,7 +261,7 @@ function docxEleve(e,X,first){
  const F=(c,rep,h)=>row([...c,["",{sh:C.dk}],...(rep||["",""])],h);
  const vi=[1,2,4,6],bl=(a,b,g,f,k)=>["",a[b],a[b+1],"",a[b+2],"",a[b+3]].map((x,i)=>[x,{sh:g&&[0,3,5].includes(i)?C.dk:(vi.includes(i)?f:null),c:vi.includes(i)?k:null,b:vi.includes(i)&&k?1:0}]);
  const bas=(t,a,g,rep,f,k)=>F([[t,{al:"left",sh:f,c:k,b:k?1:0}],...bl(a,0,g,f,k),...bl(a,4,g,f,k),["",{sh:g?C.dk:null}],[a[8],{sh:f,c:k,b:k?1:0}]],rep);
- const sub=(a,v)=>F([["Sous - Total",{al:"left"}],...(v?[a,"","",2*a,"",4*a,"",a,"","",2*a,"",4*a,"",8*a,""]:Array(16).fill(""))]);
+ const sub=g=>{const a=g.reduce((t,j)=>t+cours[j].max,0),sm=i=>{const xs=g.map(j=>moi.cols[i][j]);return xs.some(x=>x===undefined)?"":xs.reduce((t,x)=>t+x,0)};return F([["Sous - Total",{al:"left",b:1}],a,nv(sm(0)),nv(sm(1)),2*a,nv(sm(2)),4*a,nv(sm(3)),a,nv(sm(4)),nv(sm(5)),2*a,nv(sm(6)),4*a,nv(sm(7)),8*a,nv(sm(8))])};
  const cont=[["",{span:2,vm:"c"}]],h3=[["",{vm:"c"}]];
  const repc=wp("- PASSE (1)",{sz:12,st:dec==="Double"})+wp("- DOUBLE (1)",{sz:12,st:dec==="Passe"})+wp("LE....../...../20..",{sz:12})+wp("Le Chef d’Etablissement",{sz:10})+wp("Sceau de l’école",{sz:12});
  const grey=new Set([0,3,4,5,6,7,10,11,12,13,14,15]);
@@ -269,21 +271,21 @@ function docxEleve(e,X,first){
   row([H("BRANCHES",{vm:"r"}),H("PREMIER SEMESTRE",{span:7}),H("SECOND SEMESTRE",{span:7}),H("TOTAL GENERAL",{span:2,vm:"r"}),["",{sh:C.dk,vm:"r"}],H("EXAMEN DE REPECHAGE",{span:2,vm:"r"})],210),
   row([H("",{vm:"c"}),H("MAX.",{vm:"r"}),H("TRAVAUX JOURNAL.",{span:2}),H("MAX. EXAM.",{span:2,vm:"r"}),H("TOTAL",{span:2,vm:"r"}),H("MAX.",{vm:"r"}),H("TRAVAUX JOURNAL.",{span:2}),H("MAX. EXAM.",{span:2,vm:"r"}),H("TOTAL",{span:2,vm:"r"}),H("",{span:2,vm:"c"}),["",{sh:C.dk,vm:"c"}],H("",{span:2,vm:"c"})],210),
   row([H("",{vm:"c"}),H("",{vm:"c"}),H("1ère P"),H("2ème P"),H("",{span:2,vm:"c"}),H("",{span:2,vm:"c"}),H("",{vm:"c"}),H("3ème P"),H("4ème P"),H("",{span:2,vm:"c"}),H("",{span:2,vm:"c"}),H("",{span:2,vm:"c"}),["",{sh:C.dk,vm:"c"}],H("%"),H("Sign. Prof.")],210)];
- let dom="",sg=null,acc=0,dp=false;
+ let dom="",sg=null,grp=[];
  cours.forEach((c,j)=>{const g=c.dom+"|"+(c.sous||"");
-  if(g!==sg){if(acc)rows.push(sub(acc,!dp));acc=0;sg=g;
-   if(c.dom!==dom){dom=c.dom;dp=/VELOPPEMENT/.test(c.dom);rows.push(row([[sa(c.dom),{span:17,al:"left",sh:C.dom}],["",{sh:C.dk}],["",{span:2,sh:C.dk}]]))}
+  if(g!==sg){if(grp.length)rows.push(sub(grp));grp=[];sg=g;
+   if(c.dom!==dom){dom=c.dom;rows.push(row([[sa(c.dom),{span:17,al:"left",sh:C.dom}],["",{sh:C.dk}],["",{span:2,sh:C.dk}]]))}
    if(c.sous)rows.push(row([[c.sous.replace("Sous-domaine","Sous - domaine"),{span:17,al:"left",sh:C.sous}],["",{sh:C.dk}],["",{span:2,sh:C.dk}]]))}
-  acc+=c.max;const v=moi.cols.map(x=>x[j]),m=c.max;
+  grp.push(j);const v=moi.cols.map(x=>x[j]),m=c.max;
   rows.push(F([[NOMOFF[c.nom]||c.nom,{al:"left"}],m,nv(v[0]),nv(v[1]),2*m,nv(v[2]),4*m,nv(v[3]),m,nv(v[4]),nv(v[5]),2*m,nv(v[6]),4*m,nv(v[7]),8*m,nv(v[8])]))});
- rows.push(sub(acc,!dp),bas("MAXIMA GENERAUX",maxi9,false,undefined,C.mx,null),bas("TOTAUX",moi.tot,true,[["",{span:2,vm:"r",raw:repc}]],C.tot,C.ttxt),bas("POURCENTAGE",pct,true,cont,C.pct,C.ptxt),bas("PLACE / NBRE D’ELEVES",rang,true,cont,C.plc,C.ltxt),ap("APPLICATION"),ap("CONDUITE"),F([["SIGNATURE",{al:"left"}],...Array(16).fill("")],cont,236));
+ rows.push(sub(grp),bas("MAXIMA GENERAUX",maxi9,false,undefined,C.mx,null),bas("TOTAUX",moi.tot,true,[["",{span:2,vm:"r",raw:repc}]],C.tot,C.ttxt),bas("POURCENTAGE",pct,true,cont,C.pct,C.ptxt),bas("PLACE / NBRE D’ELEVES",rang,true,cont,C.plc,C.ltxt),ap("APPLICATION"),ap("CONDUITE"),F([["SIGNATURE",{al:"left"}],"",["",{span:2}],"","","","","",["",{span:2}],"","","","","",""],cont,236));
  const sp=wp("",{sz:6}),st=k=>!!dec&&dec!==k;
  const top=tbl([1500,7998,1500],[tr([tc(wp("",{img:pic(X.flag,1000,750)}),1500),tc(wp("REPUBLIQUE DEMOCRATIQUE DU CONGO",{al:"center",b:1,sz:17})+wp("MINISTERE DE L’ENSEIGNEMENT PRIMAIRE, SECONDAIRE",{al:"center",b:1,sz:17})+wp("ET TECHNIQUE",{al:"center",b:1,sz:17}),7998),tc(wp("",{al:"right",img:pic(X.arms,900,750)}),1500)],650)]);
  const idt=tbl([774,...Array(24).fill(426)],[tr([tc(wp("N° ID.",{sz:14}),774),...Array.from({length:24},()=>tc(wp(""),426,{bd:1}))],230)]);
  const bxr=(lab,t,n,w,lw)=>tbl([lw,...Array(n).fill(w)],[tr([tc(wp(lab,{sz:14}),lw),...Array.from({length:n},(_,i)=>tc(wp((t||"")[i]||"",{al:"center",sz:14}),w,{bd:1}))],230)]);
  const L=(a,b)=>wp(a+" : "+(b||""),{dot:1});
- const info=tbl([5499,5499],[tr([tc(L("PROVINCE",E.province)+L("VILLE",E.ville)+L("COMMUNE / TERRITOIRE. (1)",E.commune)+L("ECOLE",E.ecole)+bxr("CODE :",E.code,9,520,700)+wp("",{sz:4}),5499,{bd:1}),tc(wp([["ELEVE : "+e.nom],["\t"],["SEXE : "+(e.sexe||"")]],{tab:5400,dot:1})+wp([["NE (E) A : "+(e.lieu||"")],["\t"],["LE "+(e.date||"...../...../.......")]],{tab:5400,dot:1})+L("CLASSE","7ème EB")+bxr("N° PERM. :",e.perm,14,300,1100)+wp("",{sz:4}),5499,{bd:1})])]);
- const tit=tbl([10998],[tr([tc(wp([["BULLETIN DE LA 7"],["ème",0,1],[" ANNEE CYCLE TERMINAL DE L’EDUCATION DE BASE (CTEB)    ANNEE SCOLAIRE "+(E.annee||"")]],{al:"center",sz:17}),10998,{bd:1})],250)]);
+ const info=tbl([5499,5499],[tr([tc(L("PROVINCE",E.province)+L("VILLE",E.ville)+L("COMMUNE / TERRITOIRE. (1)",E.commune)+L("ECOLE",E.ecole)+bxr("CODE :",E.code,9,520,700)+wp("",{sz:4}),5499,{bd:1}),tc(wp([["ELEVE : "+e.nom],["\t"],["SEXE : "+(e.sexe||"")]],{tab:5400,dot:1})+wp([["NE (E) A : "+(e.lieu||"")],["\t"],["LE "+(e.date||"...../...../.......")]],{tab:5400,dot:1})+L("CLASSE",libClasse(X.cl))+bxr("N° PERM. :",e.perm,14,300,1100)+wp("",{sz:4}),5499,{bd:1})])]);
+ const tit=tbl([10998],[tr([tc(wp(runsTitre(X.cl,E.annee),{al:"center",sz:17}),10998,{bd:1})],250)]);
  const foot=tbl([3200,3700,4098],[tr([tc(wp("")+wp("Signature de l’élève",{sz:14,b:0}),3200),tc(wp("Sceau de l’école",{al:"center",sz:12})+wp("",{al:"center",img:pic(X.sceau,900,700)}),3700),tc(wp("Fait à ................................., le ....../...../20....",{sz:14,al:"right"})+wp("Le Chef d’Etablissement,",{sz:14,al:"right"})+wp("")+wp("Nom et Signature",{sz:14,al:"right"}),4098)],800)]);
  return (first?"":wp("",{sz:2,pb:1}))+top+sp+idt+sp+info+sp+tit+sp+tbl(CW,rows,1)+sp
   +wp("- L’élève ne pourra passer dans la classe supérieure s’il n’a subi avec succès un examen de repêchage en "+(db.decision[e.k+"R"]||""),{sz:13,dot:1,st:st("Repêchage")})
@@ -291,12 +293,12 @@ function docxEleve(e,X,first){
   +wp("(1) Biffer la mention inutile.",{sz:12})+wp("Note importante : Le bulletin est sans valeur s’il est raturé ou surchargé.",{sz:12,ind:400})+wp("Interdiction formelle de reproduire ce bulletin sous peine des sanctions prévues par la loi",{sz:12,it:1,al:"center"});
 }
 async function genererDocx(sel,coul=true){
- const cours=db.cours.filter(c=>c.classe==="7ème"),els=liste("7ème"),E=db.ecole,media=[];let did=0;
+ const cl=vue.classe,cours=db.cours.filter(c=>c.classe===cl),els=liste(cl),E=db.ecole,media=[];let did=0;
  const tous=els.map(x=>colonnes(x,cours).tot),M=cours.reduce((s,c)=>s+c.max,0);
  const im={flag:await imgFlag(coul),arms:E.armoiries?await imgNB(E.armoiries,coul):null,sceau:E.sceau?await imgNB(E.sceau,coul):null};
  const pic=(m,mw,mh)=>{if(!m)return"";if(!m.n){media.push(m.b64);m.n=media.length}const z=Math.min(mw/m.w,mh/m.h),W=Math.round(m.w*z*635),H=Math.round(m.h*z*635),n=++did;
   return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${W}" cy="${H}"/><wp:docPr id="${n}" name="Image ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="Image ${n}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIm${m.n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${W}" cy="${H}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
- const X={cours,els,tous,M,E,pic,coul,flag:im.flag,arms:im.arms,sceau:im.sceau};
+ const X={cl,cours,els,tous,M,E,pic,coul,flag:im.flag,arms:im.arms,sceau:im.sceau};
  const body=sel.map((e,i)=>docxEleve(e,X,i===0)).join("");
  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',RT="http://schemas.openxmlformats.org/officeDocument/2006/relationships",o={createFolders:false},z=new JSZip();
  z.file("[Content_Types].xml",H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',o);
@@ -308,10 +310,10 @@ async function genererDocx(sel,coul=true){
 }
 async function telecharger(tous){
  if(typeof JSZip==="undefined")return msg("Le module Word n’a pas pu se charger. Vérifiez la connexion internet.");
- const els=liste("7ème"),sel=tous?els:els.filter(x=>x.k===vue.eleve);
+ const els=liste(vue.classe),sel=tous?els:els.filter(x=>x.k===vue.eleve);
  if(!sel.length)return msg("Aucun élève à télécharger.");
  try{
-  const blob=await genererDocx(sel,vue.coul!==false),nm=tous?"bulletins-7eme.docx":"bulletin-"+sel[0].nom.replace(/[^\w-]+/g,"_")+".docx";
+  const blob=await genererDocx(sel,vue.coul!==false),nm=tous?"bulletins-"+vue.classe.replace(/[^\w-]+/g,"_")+".docx":"bulletin-"+sel[0].nom.replace(/[^\w-]+/g,"_")+".docx";
   offrirFichier(blob,nm);
  }catch(e){msg("Téléchargement impossible.")}
 }
@@ -334,6 +336,7 @@ function charger(s){
  const kv=s.kv||{};d.titulaires=kv.titulaires||{};d.verrou=kv.verrou||{};d.ecole=kv.ecole||{};Object.assign(d.seuils,kv.seuils||{});
  s.notes.forEach(n=>{d.notes[n.e+n.c+n.p]=+n.v});
  s.extra.forEach(x=>{if(x.f==="decision")d.decision[x.e]=x.v;else if(x.f==="decisionR")d.decision[x.e+"R"]=x.v;else d.conduite[x.e+x.f]=x.v});
+ CLASSES.splice(0,CLASSES.length,...BASE_CL,...(d.ecole.sections||[]));
  return d;
 }
 function cfgObj(){return{eleves:db.eleves.map(e=>({k:e.k,nom:e.nom,classe:e.classe,sexe:e.sexe||"",lieu:e.lieu||"",dnais:e.date||"",perm:e.perm||""})),cours:db.cours.map(c=>({k:c.k,classe:c.classe,nom:c.nom,max:c.max,prof:c.prof||"",dom:c.dom||"",sous:c.sous||""})),titulaires:db.titulaires,verrou:db.verrou,seuils:db.seuils,ecole:db.ecole}}
@@ -393,6 +396,7 @@ async function ouvrir(){
  if(user.ecole==="_"){db=vide();snap();vue={periode:"P1"};return page()}
  const c=lireCache();
  if(c&&c.user&&c.user.id===user.id){db=c.db;synced=c.synced}else{db=vide();snap()}
+ majClasses();
  vue={classe:mesClasses()[0]||CLASSES[0],periode:"P1"};
  let ok=false;
  try{
@@ -778,6 +782,33 @@ function suivi(){
 <section><h2>${ic("users")} Enseignants</h2>${T.map(t=>{window._rel[t.k]="Bonjour "+nom(t.k)+", la saisie des cotes ("+PLAB[p]+") n’est pas terminée pour : "+t.L.filter(l=>l.got<l.exp).map(l=>l.c.classe+" "+l.c.nom).join(", ")+". Merci de la terminer.";return `<div class="ecole"><b>${esc(nom(t.k))}</b> <span class="pill ${t.s[1]}">${t.s[0]}</span><br><small class="mut">${t.k?"Dernière connexion : "+relatif(der(t.k))+" · ":""}${t.L.length} cours</small>${bar("",t.pct,t.pct.toFixed(0)+" %",100,t.pct>=100?"ok":t.tard.length?"ko":"")}${t.tard.length&&t.k?`<button class="sec" onclick="copier(window._rel['${esc(t.k)}'])">Copier un rappel</button>`:""}</div>`}).join("")||'<p class="mut">Aucun cours.</p>'}</section>
 <section><h2>${ic("book")} Cours</h2><div class="scroll"><table><tr><th>Classe</th><th>Cours</th><th>Enseignant</th><th>Saisie</th><th>État</th></tr>${L.sort((a,b)=>(b.s[1]==="off")-(a.s[1]==="off")).map(l=>`<tr><td>${esc(l.c.classe)}</td><td style="text-align:left">${esc(l.c.nom)}</td><td>${l.c.prof?esc(nom(l.c.prof)):'<b style="color:var(--rs)">Aucun</b>'}</td><td>${l.got}/${l.exp}</td><td><span class="pill ${l.s[1]}">${l.s[0]}</span></td></tr>`).join("")}</table></div></section>`;
 }
+
+/* ---- modèles de bulletin par classe et section ---- */
+const BASE_CL=[...CLASSES];
+function majClasses(){CLASSES.splice(0,CLASSES.length,...BASE_CL,...((db.ecole&&db.ecole.sections)||[]))}
+const titreBul=cl=>((db.ecole.titres||{})[cl])||(["7ème","8ème"].includes(cl)?"BULLETIN DE LA "+cl+" ANNEE CYCLE TERMINAL DE L’EDUCATION DE BASE (CTEB)":"BULLETIN DE LA "+cl);
+const libClasse=cl=>((db.ecole.libelles||{})[cl])||(["7ème","8ème"].includes(cl)?cl+" EB":cl);
+function runsTitre(cl,an){const t=titreBul(cl),m=t.match(/^([^\d]*\d+)(ème|ère|er|e)(\s[\s\S]*)?$/),fin="    ANNEE SCOLAIRE "+(an||"");return m?[[m[1]],[m[2],0,1],[(m[3]||"")+fin]]:[[t+fin]]}
+function bandeauModele(){return `<section class="noprint"><h2>${ic("file")} Modèle de bulletin : ${esc(vue.classe)}</h2><p class="mut">Cette classe n’a pas encore de modèle complet (cours, maxima, élèves). Créez-le : le bulletin se forme ensuite automatiquement.</p><button onclick="vue.edit=true;page()">Créer ou modifier le modèle</button></section>`}
+function modele(){
+ const cl=vue.classe,L=db.cours.filter(c=>c.classe===cl),doms=[...new Set(L.map(c=>c.dom).filter(Boolean))],sous=[...new Set(L.map(c=>c.sous).filter(Boolean))];
+ const carte=(c,i)=>`<div class="ecole"><input list="dl-dom" value="${esc(c.dom||"")}" placeholder="Domaine" onchange="editC('${c.k}','dom',this.value)"><input list="dl-sous" value="${esc(c.sous||"")}" placeholder="Sous-domaine (facultatif)" onchange="editC('${c.k}','sous',this.value)"><input value="${esc(c.nom)}" placeholder="Cours" onchange="editC('${c.k}','nom',this.value)"><label class="mut">Maximum par période <input class="mx" type="number" min="1" value="${c.max}" onchange="editC('${c.k}','max',this.value)"></label><br><button class="sec" onclick="deplacerC('${c.k}',-1)" ${i?"":"disabled"}>↑</button> <button class="sec" onclick="deplacerC('${c.k}',1)" ${i<L.length-1?"":"disabled"}>↓</button> <button class="sec" onclick="supprC('${c.k}')">Supprimer</button></div>`;
+ return `<section class="noprint"><h2>${ic("file")} Modèle de bulletin</h2><select onchange="vue.classe=this.value;page()">${opts(CLASSES.map(c=>[c,c]),cl)}</select> <button class="sec" onclick="vue.edit=false;page()">Retour au bulletin</button><p class="mut">Définissez les cours, leurs maxima et leurs regroupements. Les sous-totaux, les totaux, les pourcentages et le Word se forment automatiquement. L’examen vaut le double d’une période ; semestres et total général sont calculés.</p></section>
+<datalist id="dl-dom">${doms.map(d=>`<option value="${esc(d)}">`).join("")}</datalist><datalist id="dl-sous">${sous.map(d=>`<option value="${esc(d)}">`).join("")}</datalist>
+<section><h2>Titre et libellé</h2><input value="${esc(titreBul(cl))}" onchange="titreMod('${esc(cl)}',this.value)"><input value="${esc(libClasse(cl))}" placeholder="Libellé de la classe (ex. 7ème EB)" onchange="libMod('${esc(cl)}',this.value)"></section>
+<section><h2>${ic("book")} Cours de ${esc(cl)} (${L.length})</h2>${L.map(carte).join("")||'<p class="mut">Aucun cours. Ajoutez-en ci-dessous ou copiez le modèle d’une autre classe.</p>'}</section>
+<section><h2>${ic("plus")} Ajouter un cours</h2><input id="nd" list="dl-dom" placeholder="Domaine (ex. DOMAINE DES SCIENCES)"><input id="ns" list="dl-sous" placeholder="Sous-domaine (facultatif)"><input id="nn" placeholder="Nom du cours"><input id="nm" type="number" min="1" placeholder="Maximum par période"><button onclick="ajouterC()">Ajouter le cours</button></section>
+<section><h2>Copier le modèle d’une autre classe</h2><select id="cm">${opts(CLASSES.filter(c=>c!==cl).map(c=>[c,c+" ("+db.cours.filter(x=>x.classe===c).length+" cours)"]))}</select><button class="sec" onclick="copierModele()">Copier les cours</button>${cl==="7ème"?'<button class="sec" onclick="charger7()">Charger le programme officiel</button>':""}</section>
+<section><h2>Sections et options</h2><p class="mut" style="margin-top:0">Pour les humanités : ajoutez une section (ex. « 3ème Pédagogie ») avec son propre modèle.</p><input id="sec" placeholder="Nom de la section"><button class="sec" onclick="ajouterSection()">Ajouter la section</button></section>`;
+}
+function editC(k,f,v){const c=db.cours.find(x=>x.k===k);if(!c)return;if(f==="max"){v=+v;if(!(v>0))return msg("Le maximum doit être un nombre positif.")}else{v=String(v).trim();if(f==="nom"&&!v)return msg("Le nom du cours est obligatoire.");if(f==="dom"&&!v)v="DOMAINE GÉNÉRAL"}c[f]=v;save();page()}
+function deplacerC(k,d){const A=db.cours,i=A.findIndex(x=>x.k===k);if(i<0)return;const cl=A[i].classe;let j=i+d;while(j>=0&&j<A.length&&A[j].classe!==cl)j+=d;if(j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]];save();page()}
+function supprC(k){const c=db.cours.find(x=>x.k===k);if(!c||!confirm("Supprimer le cours « "+c.nom+" » et toutes ses cotes ?"))return;db.cours=db.cours.filter(x=>x.k!==k);save();page()}
+function ajouterC(){const d=$("nd").value.trim()||"DOMAINE GÉNÉRAL",s=$("ns").value.trim(),n=$("nn").value.trim(),m=+$("nm").value;if(!n||!(m>0))return msg("Indiquez le nom du cours et son maximum.");db.cours.push({k:uid(),classe:vue.classe,nom:n,max:m,prof:"",dom:d,sous:s});save();page();msg("Cours ajouté.")}
+function copierModele(){const src=$("cm").value,A=db.cours.filter(c=>c.classe===src);if(!src||!A.length)return msg("Cette classe n’a pas de modèle à copier.");if(db.cours.some(c=>c.classe===vue.classe)&&!confirm("Ajouter ces cours à ceux déjà présents ?"))return;A.forEach(c=>db.cours.push({k:uid(),classe:vue.classe,nom:c.nom,max:c.max,prof:"",dom:c.dom,sous:c.sous}));save();page();msg("Modèle copié. Attribuez ensuite les cours aux enseignants (Gestion).")}
+function titreMod(cl,v){(db.ecole.titres=db.ecole.titres||{})[cl]=v.trim();save();msg("Titre enregistré.")}
+function libMod(cl,v){(db.ecole.libelles=db.ecole.libelles||{})[cl]=v.trim();save();msg("Libellé enregistré.")}
+function ajouterSection(){const n=$("sec").value.trim();if(n.length<2)return msg("Nom trop court.");if(CLASSES.includes(n))return msg("Cette classe existe déjà.");(db.ecole.sections=db.ecole.sections||[]).push(n);majClasses();save();vue.classe=n;page();msg("Section ajoutée.")}
 window.addEventListener("online",()=>{hors=false;flush();majEtat()});
 window.addEventListener("offline",majEtat);
 demarrer();
